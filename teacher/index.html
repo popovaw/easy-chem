@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#351d93">
+  <meta name="description" content="Кабинет учителя и репетитора Easy-Chem: подготовка к ОГЭ и ЕГЭ по химии, задания, результаты и прогресс.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Учителю и репетитору · Easy-Chem</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/brand-overrides.css">
+  <link rel="stylesheet" href="/assets/hub.css">
+  <script src="/assets/entry-preferences.js"></script>
+  <script src="/assets/pwa-ui.js" defer></script>
+</head>
+<body data-easy-home>
+  <div class="site-wrap hub-layout">
+    <header class="site-header hub-header">
+      <a href="/" class="brand" aria-label="Easy-Chem"><img src="/assets/icon.svg" width="43" height="43" alt=""><span>Easy<span class="brand-mark">-Chem</span><small>химия с пониманием</small></span></a>
+      <nav class="hub-switchers" aria-label="Переключить раздел">
+        <label>Экзамен <select data-exam-switch aria-label="Экзамен"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label>
+        <label>Режим <select data-role-switch aria-label="Роль"><option value="student">Ученик</option><option value="teacher">Преподаватель</option></select></label>
+      </nav>
+      <button class="install-cta" data-install-app type="button">На телефон</button>
+    </header>
+    <main>
+      <section class="hub-hero" aria-labelledby="teacher-title">
+        <span class="section-kicker">КАБИНЕТ ПРЕПОДАВАТЕЛЯ · <span data-exam-name>ОГЭ</span></span>
+        <h1 id="teacher-title">Ваше <em>рабочее пространство.</em></h1>
+        <p>Одно пространство, чтобы помогать ученикам: подбирать задания, объяснять ошибки и видеть, как растут знания.</p>
+        <p class="hub-status-note">Важное ограничение: пока это демонстрационный режим. Реальные приглашения учеников, синхронизация и доступ с разных устройств ещё не подключены.</p>
+      </section>
+      <section class="hub-section" aria-labelledby="teacher-track-title">
+        <div class="hub-section-heading"><div><span class="section-kicker">РАБОЧИЕ ИНСТРУМЕНТЫ</span><h2 id="teacher-track-title">Продолжим работу</h2></div><p>Направление можно поменять в верхней части страницы.</p></div>
+        <div data-exam-panel="oge" class="hub-teacher-workspace">
+          <div><span class="hub-route-badge">ОГЭ · ДЕМО-РЕЖИМ</span><h3>Кабинет преподавателя ОГЭ</h3><p>В прототипе можно посмотреть создание классов, подбор утверждённых заданий, назначения и результаты.</p><a class="button button-main" href="/oge/?mode=teacher">Открыть кабинет ОГЭ</a></div>
+          <div class="hub-tool-list" aria-label="Возможности кабинета ОГЭ"><span>Мои ученики и классы</span><span>Тесты по номерам заданий</span><span>Назначенные работы</span><span>Результаты и ошибки</span></div>
+        </div>
+        <div data-exam-panel="ege" class="hub-teacher-workspace">
+          <div><span class="hub-route-badge">ЕГЭ · ГОТОВИТСЯ</span><h3>Кабинет преподавателя ЕГЭ</h3><p>Здесь будут те же инструменты для преподавателя после подключения утверждённой базы ЕГЭ.</p><span class="hub-card-disabled">Назначения и результаты ЕГЭ ещё не подключены</span></div>
+          <div class="hub-tool-list" aria-label="Планируемые возможности ЕГЭ"><span>Классы и ученики</span><span>Тесты по номерам</span><span>Назначения</span><span>Анализ результатов</span></div>
+        </div>
+      </section>
+      <section class="hub-section" aria-labelledby="teacher-link-title">
+        <div class="hub-section-heading"><div><span class="section-kicker">ОДНА СИСТЕМА · ДВЕ СТОРОНЫ</span><h2 id="teacher-link-title">Как будет работать связь?</h2></div></div>
+        <div class="hub-steps-grid">
+          <div><span>①</span><strong>Преподаватель</strong><p>Создаёт группу или индивидуальный маршрут и назначает проверенные задания.</p></div>
+          <div><span>②</span><strong>Ученик</strong><p>Выбирает тему, решает задания и получает поддержку без сравнения с другими.</p></div>
+          <div><span>③</span><strong>Прогресс</strong><p>После безопасного подключения аккаунтов результаты станут видны связанному преподавателю.</p></div>
+        </div>
+      </section>
+      <aside class="hub-kind-note"><span aria-hidden="true">♡</span><p>Учитель, репетитор и самостоятельный ученик будут пользоваться одной платформой. Но право видеть чужие результаты появится только после подтверждённого приглашения.</p></aside>
+    </main>
+    <footer class="hub-footer"><a href="/?choose=1">Изменить первоначальный выбор</a><span>Рабочая версия · Демонстрационные классы и результаты</span></footer>
+  </div>
+</body>
+</html>

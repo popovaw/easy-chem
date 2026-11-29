@@ -1,0 +1,62 @@
+/* Public learning files only. Never cache auth, API or student submissions. */
+const CACHE_NAME = 'easy-chem-static-v5';
+const SHELL = [
+  '/', '/index.html', '/manifest.webmanifest',
+  '/assets/site.css', '/assets/brand-overrides.css', '/assets/hub.css', '/assets/home-progress.js', '/assets/entry-preferences.js',
+  '/assets/cloud-config.js', '/assets/cloud.js',
+  '/assets/heritage-logo.jpeg', '/assets/pwa-ui.js', '/assets/pwa-chrome.css',
+  '/assets/icon.svg', '/assets/icon-192.png', '/assets/icon-512.png',
+  '/assets/apple-touch-icon.png', '/ege/', '/student/', '/teacher/',
+  '/ege/app.css','/ege/ege.css','/ege/ege.js','/ege/chem-utils.js','/ege/question-layout.js',
+  '/oge/', '/oge/app.css', '/oge/student.css', '/oge/student-cabinet.css',
+  '/oge/app.js', '/oge/chem-utils.js', '/oge/bank-approved.js', '/oge/bank-fipi-approved.js', '/oge/answer-utils.js',
+  '/oge/student-cabinet.js', '/oge/rio-story.js', '/oge/rio-theory.js'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL)));
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(Promise.all([
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('easy-chem-static-') && k !== CACHE_NAME).map(k => caches.delete(k)))),
+    self.clients.claim()
+  ]));
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('bank-review') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/account/')) return;
+
+  const eligible = url.pathname.endsWith('/') || /\.(html|js|css|svg|png|jpe?g|webmanifest)$/.test(url.pathname);
+  if (!eligible) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
+      }
+      return response;
+    }).catch(async () => {
+      const cached = await caches.match(request);
+      return cached || caches.match('/index.html');
+    }));
+    return;
+  }
+
+  event.respondWith(caches.match(request).then(cached => {
+    if (cached) return cached;
+    return fetch(request).then(response => {
+      if (response.ok && response.type === 'basic') {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
+      }
+      return response;
+    });
+  }));
+});

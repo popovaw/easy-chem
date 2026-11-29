@@ -1,0 +1,98 @@
+/* Easy-Chem heritage identity: violet flask, lavender accents, gentle encouragement. */
+:root{--easy-violet:#351d93;--easy-deep:#27165d;--easy-lilac:#7961ba;--easy-soft:#f3eefe;--easy-pink:#df9ddd;color:#2d2442;background:#fcfaff}
+body{background:radial-gradient(circle at 80% 0,#f7f1ff 0,transparent 32%),#fcfaff;color:#2d2442}
+a:focus-visible,button:focus-visible{outline-color:#aa83ef}
+.site-header{border-color:#ece5f5}
+.brand{color:var(--easy-violet);letter-spacing:-.055em}
+.brand-mark{color:var(--easy-violet)}
+.brand small{color:#8f7fa9}
+.main-nav{color:#635576}
+.main-nav a:hover{color:var(--easy-violet)}
+.install-cta{border-color:#dbcef2;color:var(--easy-violet);background:#fff}
+.install-cta:hover{background:#f5efff}
+.section-kicker,.eyebrow{color:var(--easy-violet)}
+.eyebrow-line{background:var(--easy-pink)}
+
+/* The exam choice is the first thing learners see, including on phones. */
+.exam-entry{padding:44px 0 30px}
+.exam-entry-heading{text-align:center;max-width:670px;margin:0 auto 25px}
+.exam-entry-heading h1{font-size:clamp(34px,4.3vw,52px);line-height:1.08;letter-spacing:-.06em;color:var(--easy-deep);margin:10px 0}
+.exam-entry-heading p{font-size:15px;line-height:1.55;color:#84778f;margin:0 auto}
+.exam-entry-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.exam-choice{display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:25px;min-height:231px;border:1px solid #e9def9;background:white;box-shadow:0 14px 42px rgba(44,20,105,.04);transition:transform .18s,border-color .18s}
+.exam-choice:hover{transform:translateY(-4px);border-color:#b6a0e8}
+.exam-oge{background:linear-gradient(142deg,#f4edff,#fff 79%)}
+.exam-ege{background:linear-gradient(142deg,#fdf0fb,#fff 79%)}
+.exam-mentor{background:linear-gradient(142deg,#f5f2ff,#fff 79%)}
+.exam-choice-top{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.exam-choice-icon{font-size:19px;font-weight:850;letter-spacing:-.05em;color:#fff;display:grid;place-items:center;width:49px;height:49px;border-radius:15px;background:var(--easy-violet)}
+.exam-ege .exam-choice-icon{background:#9b60a9}
+.exam-mentor .exam-choice-icon{background:#7b62b9;font-size:29px}
+.exam-choice-state{font-size:10px;font-weight:700;border:1px solid #e8dff4;border-radius:30px;padding:6px 9px;background:#fff9;color:#786a8d}
+.exam-choice strong{font-size:clamp(20px,2.15vw,25px);letter-spacing:-.04em;color:#2e205a;line-height:1.15}
+.exam-choice>span:nth-child(3){font-size:13px;line-height:1.53;color:#786b85;max-width:290px}
+.exam-choice-link{margin-top:auto;font-size:13px;font-weight:800;color:var(--easy-violet);display:flex;justify-content:space-between;align-items:center;padding-top:7px}
+.exam-choice-link span{font-size:21px}
+
+/* Real daily OGE progress, read from the existing local demo state. */
+.hero{grid-template-columns:minmax(0,1fr) minmax(0,.92fr);padding:54px 0 71px;gap:6%}
+.hero h2{font-size:clamp(37px,4vw,57px);line-height:1.12;letter-spacing:-.055em;margin:19px 0 24px;max-width:640px;color:var(--easy-deep)}
+.hero h2 em{color:var(--easy-violet);font-style:normal}
+.hero-copy>p{color:#71667b}
+.button-main{background:var(--easy-violet);box-shadow:0 12px 25px #351d932a}
+.button-main:hover{background:#24116d}
+.button-secondary{color:var(--easy-violet);border-color:#d9c8ef}
+.button-secondary:hover{border-color:#a58ad9}
+.foot-dot{background:#a77ed9}
+.hero-foot{color:#8b7d99;line-height:1.6}
+.hero-art{height:auto;min-height:372px;padding:24px;background:linear-gradient(142deg,#f1e8ff,#f9f3ff 65%,#fff1fa);box-shadow:inset 0 0 0 1px #e8d9f6,0 22px 55px rgba(71,38,122,.05);display:flex;flex-direction:column;gap:15px}
+.hero-art:before,.hero-art:after{border-color:#ae8de02a}
+.journey-heading{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;color:#6953a4;letter-spacing:.1em;font-size:11px;font-weight:850}
+.journey-heart{background:#fff;border:1px solid #ebdafa;border-radius:14px;width:44px;height:44px;display:grid;place-items:center;font-size:30px;color:#a86bc3;line-height:1}
+.journey-card{position:relative;z-index:1;border-radius:23px;background:#fff;padding:23px 23px 21px;border:1px solid #e8ddf5;box-shadow:0 14px 35px #3b19720c}
+.journey-card-kicker{color:#947cb2;font-weight:850;font-size:10px;letter-spacing:.13em}
+.journey-count{display:flex;align-items:baseline;gap:6px;margin:13px 0 13px;color:#6d5c88}
+.journey-count strong{font-size:53px;font-weight:830;line-height:1;letter-spacing:-.07em;color:#382093;font-variant-numeric:tabular-nums}
+.journey-count span{font-size:16px;font-weight:700}
+.journey-track{height:13px;background:#eee8f7;border-radius:50px;overflow:hidden}
+.journey-track span{display:block;height:100%;width:0;background:linear-gradient(90deg,#7452d2,#cc8bd9);border-radius:50px;transition:width .4s ease}
+.journey-card p{font-size:12px;color:#887997;margin:12px 0 0;line-height:1.5}
+.journey-steps{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;font-weight:740;color:#665779}
+.journey-steps>span:not(.journey-step-arrow){display:flex;align-items:center;gap:7px}
+.journey-steps b{width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #e4d9f1;display:grid;place-items:center;color:#7353ac}
+.journey-step-arrow{font-weight:800;color:#b8a7c9}
+.journey-continue{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;color:white;background:var(--easy-violet);padding:13px 16px;border-radius:13px;font-size:13px;font-weight:780}
+.journey-continue:hover{background:#281473}
+.journey-local-note{position:relative;z-index:1;color:#827592;font-size:10px;line-height:1.4}
+
+/* Small, obvious steps instead of a fixed curriculum or a single story. */
+.topic-picker{padding:12px 0 64px;scroll-margin-top:25px}
+.section-heading h2{color:var(--easy-deep)}
+.section-heading p{color:#7f718a}
+.topic-filters{display:flex;gap:8px;flex-wrap:wrap;margin:-5px 0 22px}
+.topic-filter{border:1px solid #e1d6f1;background:#fff;border-radius:999px;padding:10px 17px;font-size:13px;font-weight:750;color:#745f89;min-height:41px}
+.topic-filter:hover{border-color:#ad92dc}
+.topic-filter.is-active{background:var(--easy-violet);color:#fff;border-color:var(--easy-violet)}
+.topic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.topic-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border-radius:21px;background:#fff;border:1px solid #e9e0f4;padding:22px;min-height:216px;transition:transform .2s,border-color .2s}
+.topic-card:hover{transform:translateY(-3px);border-color:#bca5e3}
+.topic-card[hidden]{display:none}
+.topic-type{font-size:10px;letter-spacing:.1em;color:#8e6fb2;font-weight:850}
+.topic-card strong{font-size:21px;letter-spacing:-.04em;line-height:1.18;color:#312357}
+.topic-card>span:nth-child(3){font-size:13px;color:#81748b;line-height:1.52}
+.topic-card b{color:var(--easy-violet);font-size:12px;margin-top:auto;padding-top:10px}
+.topic-accuracy-note{margin:18px 0 0;color:#918499;font-size:12px;line-height:1.5}
+.gentle-note{background:linear-gradient(120deg,#e9e1fb,#f6ebff)}
+.gentle-icon{background:#fff;color:#9a5eaf;font-size:30px}
+.bottom-area p{color:#7e708c}
+.teacher-note{background:#f8f5fd;border-color:#e7ddf1}
+.teacher-tag,.teacher-note a{color:var(--easy-violet)}
+.heritage-strip{display:flex;align-items:center;gap:30px;padding:18px 26px;margin:0 0 65px;border:1px solid #eee7f4;border-radius:22px;background:#fff}
+.heritage-strip img{display:block;width:min(320px,38%);height:114px;object-fit:cover;object-position:center center;background:#fff;border-radius:15px;flex:none}
+.heritage-strip div{max-width:570px}
+.heritage-strip p{margin:9px 0 0;color:#83758d;line-height:1.6;font-size:13px}
+.site-footer{border-color:#e9e1f1;color:#918499}
+
+@media(max-width:950px){.hero{grid-template-columns:1fr;gap:26px;padding:45px 0 56px}.hero-art{max-width:690px;width:100%}.topic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.exam-choice{padding:21px;min-height:252px}.exam-choice-state{font-size:9px}}
+@media(max-width:710px){.exam-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.exam-mentor{grid-column:1/-1;min-height:178px}.exam-entry{padding:28px 0 15px}.exam-choice{min-height:215px;padding:18px}.exam-choice strong{font-size:21px}.exam-choice-icon{width:43px;height:43px}.exam-choice-state{font-size:9px;padding:5px 7px}.exam-entry-heading h1{font-size:37px}.main-nav{display:none}.topic-grid{grid-template-columns:1fr}.topic-card{min-height:185px}.heritage-strip{flex-direction:column;align-items:flex-start}.heritage-strip img{width:100%;height:125px}}
+@media(max-width:440px){.site-header{height:76px}.hero h2{font-size:39px}.exam-entry-heading{text-align:left}.exam-entry-heading p{font-size:14px}.exam-choice{padding:16px 14px;gap:10px}.exam-choice strong{font-size:20px}.exam-choice>span:nth-child(3){font-size:12px}.exam-choice-state{max-width:77px;white-space:normal;text-align:right;line-height:1.15}.exam-mentor{min-height:160px}.journey-steps{font-size:10px}.journey-steps b{width:21px;height:21px}.hero-art{padding:17px}.journey-card{padding:20px}.heritage-strip{padding:17px}}

@@ -1,11 +1,132 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <title>Easy-Chem — Тренажер по химии ОГЭ и ЕГЭ</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#351d93">
+  <meta name="description" content="Easy-Chem — бесплатные тренажёры по химии для ОГЭ и ЕГЭ. Маленькими шагами к большой цели.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Easy-Chem">
+  <title>Easy-Chem — химия, которая становится понятной</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/brand-overrides.css">
+  <script src="/assets/entry-preferences.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/cloud-config.js"></script>
+  <script src="/assets/cloud.js"></script>
+  <script src="/assets/pwa-ui.js" defer></script>
+  <script src="/assets/home-progress.js" defer></script>
 </head>
-<body style="font-family: sans-serif; text-align: center; padding: 50px;">
-  <h1>Easy-Chem</h1>
-  <p>Закрытая мастерская тренажеров по химии запущена!</p>
+<body data-easy-home>
+  <div class="site-wrap">
+    <header class="site-header">
+      <a href="/" class="brand" aria-label="Easy-Chem, главная">
+        <img src="/assets/icon.svg" width="43" height="43" alt="">
+        <span>Easy<span class="brand-mark">-Chem</span><small>химия с пониманием</small></span>
+      </a>
+      <nav class="main-nav" aria-label="Главные разделы">
+        <a href="/oge/?mode=student" data-entry-role="student" data-entry-exam="oge">ОГЭ</a>
+        <a href="/ege/" data-entry-role="student" data-entry-exam="ege">ЕГЭ</a>
+        <a href="/chemfit/">ChemFit</a>
+        <a href="/student/">Ученику</a>
+        <a href="/teacher/" data-entry-role="teacher" data-entry-exam="oge">Преподавателю</a>
+        <a href="/account/">Мой аккаунт</a>
+      </nav>
+      <button class="install-cta" type="button" data-install-app aria-label="Добавить Easy-Chem на телефон">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>
+        <span>На телефон</span>
+      </button>
+    </header>
+
+    <main>
+      <section class="exam-entry" aria-labelledby="exam-entry-title">
+        <div class="exam-entry-heading">
+          <span class="section-kicker">ТВОЁ МЕСТО ДЛЯ УЧЁБЫ</span>
+          <h1 id="exam-entry-title">С чего начнём?</h1>
+          <p>При первом входе выбери, как будешь заниматься. Потом Easy-Chem сразу откроет твой раздел — выбор всегда можно изменить наверху.</p>
+        </div>
+        <div class="exam-entry-grid">
+          <a class="exam-choice exam-oge" href="/account/?role=student&amp;exam=oge" data-entry-role="student" data-entry-exam="oge">
+            <span class="exam-choice-top"><span class="exam-choice-icon">09</span><span class="exam-choice-state">Можно заниматься</span></span>
+            <strong>ОГЭ по химии</strong>
+            <span>Кабинет ученика, тренировки и личный прогресс.</span>
+            <span class="exam-choice-link">Войти в ОГЭ <span aria-hidden="true">→</span></span>
+          </a>
+          <a class="exam-choice exam-ege" href="/account/?role=student&amp;exam=ege" data-entry-role="student" data-entry-exam="ege">
+            <span class="exam-choice-top"><span class="exam-choice-icon">11</span><span class="exam-choice-state">Раздел пополняется</span></span>
+            <strong>ЕГЭ по химии</strong>
+            <span>Задания по номерам, повторения, прогресс и карточки ChemFit.</span>
+            <span class="exam-choice-link">Войти в ЕГЭ <span aria-hidden="true">→</span></span>
+          </a>
+          <a class="exam-choice exam-mentor" href="/account/?role=teacher&amp;exam=oge" data-entry-role="teacher" data-entry-exam="oge">
+            <span class="exam-choice-top"><span class="exam-choice-icon" aria-hidden="true">♡</span><span class="exam-choice-state">Сейчас демоверсия</span></span>
+            <strong>Я преподаватель</strong>
+            <span>Для учителя и репетитора: назначения, задания и результаты.</span>
+            <span class="exam-choice-link">Открыть кабинет <span aria-hidden="true">→</span></span>
+          </a>
+        </div>
+      </section>
+
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> БЕСПЛАТНО · БЕЗ СТРАХА ОШИБИТЬСЯ</div>
+          <h2 id="hero-title">Каждый маленький шаг ведёт тебя к <em>большой цели</em></h2>
+          <p>Даже если сейчас многое непонятно — это точка старта, а не повод стыдиться. Выбирай одну тему, разбирайся в ней и замечай, сколько уже получилось.</p>
+          <div class="hero-actions">
+            <a class="button button-main" href="#topics">Выбрать тему</a>
+            <a class="button button-secondary" href="/oge/?mode=student&view=student_stats">Посмотреть мой прогресс</a>
+          </div>
+          <div class="hero-foot"><span class="foot-dot"></span> Без обязательной регистрации · Без платных уроков · В своём темпе</div>
+        </div>
+        <div class="hero-art" aria-label="Твой прогресс в ОГЭ">
+          <div class="journey-heading"><span>ТВОЙ МАЛЕНЬКИЙ ШАГ СЕГОДНЯ</span><span class="journey-heart" aria-hidden="true">♡</span></div>
+          <div class="journey-card">
+            <span class="journey-card-kicker">ОГЭ · ТВОЯ ЦЕЛЬ НА ДЕНЬ</span>
+            <div class="journey-count"><strong data-home-daily-count>0</strong><span> / 5 заданий</span></div>
+            <div class="journey-track" role="progressbar" aria-label="Заданий ОГЭ сегодня" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" data-home-progressbar><span data-home-progress-fill></span></div>
+            <p data-home-progress-message>Одно решённое задание — уже шаг вперёд.</p>
+          </div>
+          <div class="journey-steps" aria-label="Как учиться">
+            <span><b>1</b> Выбрать тему</span><span class="journey-step-arrow" aria-hidden="true">→</span>
+            <span><b>2</b> Потренироваться</span><span class="journey-step-arrow" aria-hidden="true">→</span>
+            <span><b>3</b> Увидеть свой рост</span>
+          </div>
+          <a class="journey-continue" href="/oge/?mode=student">Продолжить тренировку <span aria-hidden="true">→</span></a>
+          <small class="journey-local-note">Прогресс ОГЭ берётся из этого браузера. При смене устройства пока не переносится.</small>
+        </div>
+      </section>
+
+      <section class="topic-picker" id="topics" aria-labelledby="topics-title">
+        <div class="section-heading"><div><span class="section-kicker">ТЕМЫ — ПОД РУКОЙ</span><h2 id="topics-title">Что хочется изучить сегодня?</h2></div><p>Не нужно искать в длинном списке. Выбери направление, а затем — подходящий шаг.</p></div>
+        <div class="topic-filters" role="group" aria-label="Показать темы для экзамена">
+          <button type="button" class="topic-filter is-active" data-topic-filter="all" aria-pressed="true">Все темы</button>
+          <button type="button" class="topic-filter" data-topic-filter="oge" aria-pressed="false">ОГЭ</button>
+          <button type="button" class="topic-filter" data-topic-filter="ege" aria-pressed="false">ЕГЭ</button>
+          <button type="button" class="topic-filter" data-topic-filter="repeat" aria-pressed="false">Повторение</button>
+        </div>
+        <div class="topic-grid">
+          <a class="topic-card" data-topic-group="oge" href="/oge/?mode=student&view=student_theory"><span class="topic-type">ОГЭ · ТЕОРИЯ</span><strong>Электролиты и ионы</strong><span>Начни с понятного объяснения и постепенно переходи к уравнениям.</span><b>Изучить тему →</b></a>
+          <a class="topic-card" data-topic-group="oge repeat" href="/oge/?mode=student"><span class="topic-type">ОГЭ · 5 ЗАДАНИЙ</span><strong>Тренировка на сегодня</strong><span>Короткая практика с разбором. Сделай столько, сколько можешь.</span><b>Начать →</b></a>
+          <a class="topic-card" data-topic-group="ege repeat" href="/chemfit/"><span class="topic-type">ЕГЭ · CHEMFIT</span><strong>Тривиальные названия</strong><span>Учи формулы и названия через карточки и тесты.</span><b>Найти в ChemFit →</b></a>
+          <a class="topic-card" data-topic-group="ege repeat" href="/chemfit/"><span class="topic-type">ЕГЭ · CHEMFIT</span><strong>Цвета и признаки реакций</strong><span>Запоминай, какие наблюдения сопровождают реакции.</span><b>Найти в ChemFit →</b></a>
+          <a class="topic-card" data-topic-group="oge repeat" href="/oge/?mode=student&view=student_mistakes"><span class="topic-type">ОГЭ · ПОВТОРЕНИЕ</span><strong>Разобраться с ошибками</strong><span>Вернись к сложному без страха и оценок.</span><b>Повторить →</b></a>
+          <a class="topic-card" data-topic-group="oge repeat" href="/oge/?mode=student&view=student_stats"><span class="topic-type">ОГЭ · МОИ РЕЗУЛЬТАТЫ</span><strong>Посмотреть свой рост</strong><span>Твои попытки, прогресс по темам и небольшие победы.</span><b>Мой прогресс →</b></a>
+        </div>
+        <p class="topic-accuracy-note">Тренажёры ЕГЭ и ChemFit работают в пилотном режиме. Материалы проходят дальнейшую химическую экспертизу.</p>
+      </section>
+
+      <section class="bottom-area" aria-label="Информация о проекте">
+        <div class="gentle-note"><span class="gentle-icon" aria-hidden="true">♡</span><div><h2>Здесь не стыдно чего-то не знать</h2><p>Ты не обязан отвечать правильно с первого раза. Мы будем показывать твой личный прогресс, а ошибки превращать в новые попытки.</p></div></div>
+        <div class="teacher-note"><span class="teacher-tag">УЧЕНИК ↔ УЧИТЕЛЬ / РЕПЕТИТОР</span><h2>Одна система кабинетов</h2><p>В будущем преподаватель сможет назначать темы, а ученик — видеть свои задания и результаты. Сейчас связь показана в демонстрации ОГЭ; обмен между устройствами ещё не включён.</p><a href="/teacher/">Открыть демоверсию кабинета <span aria-hidden="true">→</span></a></div>
+      </section>
+      <section class="heritage-strip" aria-label="Фирменный знак Easy-Chem"><img src="/assets/heritage-logo.jpeg" alt="Оригинальная заставка канала Easy-Chem с фиолетовой колбой и сердечком" loading="lazy"><div><span class="section-kicker">НАШ ХАРАКТЕР</span><p>Фиолетовая колба с сердечком — из первых заставок Easy-Chem. Сохраняем её тепло и создаём новое пространство для учёбы.</p></div></section>
+    </main>
+
+    <footer class="site-footer"><span>© Easy-Chem · Сделано с участием преподавателя и эксперта ЕГЭ по химии</span><span><a href="/student/">Кабинет ученика</a> · Прогресс пока сохраняется на этом устройстве</span></footer>
+  </div>
 </body>
 </html>

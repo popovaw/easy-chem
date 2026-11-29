@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "updated_on": "2026-11-29",
+  "site_id": "easy-chem",
+  "student_hub": "/student/",
+  "mentor_hub": "/teacher/",
+  "first_entry": "/",
+  "navigation_contract": "/content/navigation-schema-v1.json",
+  "modules": [
+    {
+      "id": "oge",
+      "exam": "oge",
+      "label": "ОГЭ по химии",
+      "entry": "/oge/",
+      "student_entry": "/oge/?mode=student",
+      "mentor_entry": "/oge/?mode=teacher",
+      "content_source": "Easy-Chem_OGE_catalog_expansion_2026-11-28.zip (49 допущенных к автопроверке вопросов)",
+      "source_review_state": "partially_approved",
+      "active_public_bank_size_at_snapshot": 49,
+      "production_ready": false,
+      "notes": "Рабочий ученический тренажёр; облачные снимки прогресса при входе в аккаунт после настройки Supabase. Демонстрационные назначения учителя пока локальны; черновой банк из архива не опубликован."
+    },
+    {
+      "id": "chemfit",
+      "exam": "ege",
+      "label": "ChemFit",
+      "entry": "/chemfit/",
+      "student_entry": "/chemfit/",
+      "mentor_entry": null,
+      "content_source": "Проверенный ChemFit Site v11, commit 40aacd9ac65af7cbcbba24eb87d6c3f723277bc6",
+      "source_review_state": "mixed_review_status",
+      "production_ready": false,
+      "notes": "Пилотный ChemFit с 803 доступными сложными реакциями и продолжением экспертной ревизии; при входе прогресс сохраняется облачным слоем."
+    },
+    {
+      "id": "ege",
+      "exam": "ege",
+      "label": "ЕГЭ по химии",
+      "entry": "/ege/",
+      "student_entry": "/ege/",
+      "mentor_entry": "/ege/",
+      "content_source": "Easy-Chem ЕГЭ Site v3, commit 5c7ebc310c1bea1359391d885aa9aad938bf8789",
+      "source_review_state": "beta_audit_in_progress",
+      "production_ready": false,
+      "notes": "2509 вопросов пилотного банка со статусами, 2121 допустима для автотренировки; 190 предварительных ключей и 198 записей с риском схемы исключены. Реальная регистрация/прогресс через общий облачный слой после настройки, назначения учителя пока демонстрационные."
+    }
+  ]
+}

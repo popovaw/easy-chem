@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#351d93">
+  <title>Мой кабинет · Easy-Chem</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/account/account.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/cloud-config.js"></script>
+  <script src="/assets/cloud.js"></script>
+  <script src="/account/account.js" defer></script>
+  <script src="/assets/pwa-ui.js" defer></script>
+</head>
+<body data-easy-home>
+  <header class="account-header"><a href="/">♡ Easy-Chem</a><span>Учимся без страха ошибиться</span></header>
+  <main class="account-layout">
+    <section class="account-intro">
+      <span class="eyebrow">ЛИЧНОЕ ПРОСТРАНСТВО</span>
+      <h1>Здесь живёт твой прогресс 💜</h1>
+      <p>Тренажёры остаются бесплатными. Аккаунт нужен, чтобы сохранять результаты в облаке и связываться с учителем или репетитором.</p>
+      <ul><li>Ошибки видишь прежде всего ты — это материал для роста.</li><li>ОГЭ, ЕГЭ и ChemFit на одном сайте.</li><li>Можно заниматься с телефона, добавив Easy-Chem на главный экран.</li></ul>
+      <a href="/oge/">Попробовать без регистрации</a>
+    </section>
+    <section class="account-card" aria-live="polite">
+      <p id="notice" class="notice" hidden></p>
+      <div id="not-configured" hidden>
+        <h2>Облачное подключение готовится</h2>
+        <p>Сайт работает в пробном режиме. Для сохранения между устройствами нужно указать публичный ключ Supabase и применить схему таблиц.</p>
+        <a class="button" href="/oge/">Перейти к ОГЭ</a>
+      </div>
+      <div id="auth-view" hidden>
+        <div class="tabs" role="tablist"><button type="button" class="active" data-tab="signup">Создать аккаунт</button><button type="button" data-tab="signin">Уже есть аккаунт</button></div>
+        <form id="auth-form">
+          <div id="signup-fields">
+            <label>Как тебя называть?<input id="full-name" name="full_name" autocomplete="name" maxlength="100" placeholder="Например, Саша" required></label>
+            <fieldset><legend>Для кого кабинет?</legend><label class="choice"><input type="radio" name="role" value="student" checked> Я ученик</label><label class="choice"><input type="radio" name="role" value="teacher"> Я преподаватель / репетитор</label></fieldset>
+            <fieldset><legend>К какому экзамену готовимся?</legend><label class="choice"><input type="radio" name="exam" value="oge" checked> ОГЭ</label><label class="choice"><input type="radio" name="exam" value="ege"> ЕГЭ</label></fieldset>
+          </div>
+          <label>Электронная почта<input id="email" name="email" type="email" autocomplete="email" required></label>
+          <label>Пароль<input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required><small>Не меньше 8 символов. Не сообщай пароль даже преподавателю.</small></label>
+          <button class="button primary" type="submit" id="submit-auth">Зарегистрироваться</button>
+        </form>
+        <p class="small">Если придёт письмо, подтвердите адрес. Мы не отключаем подтверждение почты ради удобства.</p>
+      </div>
+      <div id="profile-view" hidden>
+        <span class="eyebrow">АККАУНТ ПОДКЛЮЧЁН</span><h2 id="greeting">С возвращением!</h2>
+        <p class="small" id="account-email"></p>
+        <form id="profile-form">
+          <label>Имя<input name="full_name" id="profile-name" maxlength="100" required></label>
+          <label>Мой экзамен<select id="profile-exam" name="target_exam"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label>
+          <label>Моя роль<select id="profile-role" name="role"><option value="student">Ученик</option><option value="teacher">Преподаватель / репетитор</option></select></label>
+          <button type="submit" class="button muted">Сохранить профиль</button>
+        </form>
+        <div class="section" id="link-section"></div>
+        <div class="section"><h3>Мой прогресс в облаке</h3><p class="small">При ответах прогресс сохраняется автоматически, когда вы вошли в аккаунт и есть интернет. При первом подключении старые результаты можно перенести отдельно.</p>
+          <button class="button" type="button" id="backup-button">Сохранить результаты с этого устройства</button>
+          <button class="button muted" type="button" id="restore-button">Восстановить из облака</button></div>
+        <a class="button primary" id="continue-link" href="/oge/">Продолжить учёбу</a>
+        <button class="text-button" type="button" id="signout-button">Выйти из аккаунта</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

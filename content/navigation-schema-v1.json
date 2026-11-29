@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "project": "Easy-Chem",
+  "interface_version": 4,
+  "onboarding": {
+    "first_visit_route": "/",
+    "preference_key": "easy-chem-entry-preference-v1",
+    "persistence": "device_local_only",
+    "actual_registration_enabled": false,
+    "returning_student": {
+      "oge": "/oge/?mode=student",
+      "ege": "/ege/"
+    },
+    "returning_teacher": "/teacher/?exam={exam}",
+    "change_choice_route": "/?choose=1"
+  },
+  "shared_student_sections": [
+    {
+      "id": "teacher_assignments",
+      "label": "Задания от учителя",
+      "oge": {"route": "/oge/?mode=student&view=student_assignments", "status": "demo_only"},
+      "ege": {"route": "/ege/#teacher-assignments", "status": "not_connected"}
+    },
+    {
+      "id": "exam_numbers",
+      "label": "Решать тесты по номерам",
+      "oge": {"route": "/oge/?mode=student&view=student_numbers", "status": "approved_questions_only"},
+      "ege": {"route": "/ege/#exam-numbers", "status": "not_connected"}
+    },
+    {
+      "id": "due_review",
+      "label": "Пора повторить",
+      "oge": {"route": "/oge/?mode=student&view=student_repeat", "status": "local_errors_and_intervals", "interval_days": [1, 3, 7, 14, 30]},
+      "ege": {"route": "/ege/#due-review", "status": "chemfit_separate_only"}
+    },
+    {
+      "id": "guided_learning",
+      "label": "Пора изучить новое",
+      "oge": {"route": "/oge/?mode=student&view=student_new", "status": "first_lesson_and_approved_practice"},
+      "ege": {"route": "/ege/#guided-learning", "status": "not_connected"}
+    }
+  ],
+  "ege_extra_section": {
+    "id": "flashcards",
+    "label": "Карточки ChemFit",
+    "route": "/chemfit/",
+    "review_status": "mixed",
+    "status": "available_for_review"
+  },
+  "teacher_linking": {
+    "status": "demo_only",
+    "real_invites": false,
+    "cross_device_student_results": false
+  }
+}

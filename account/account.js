@@ -1,0 +1,195 @@
+(() => {
+  'use strict';
+  const cloud = window.EasyChemCloud;
+  const $ = id => document.getElementById(id);
+  const client = cloud?.client;
+  const params = new URLSearchParams(location.search);
+  let tab = 'signup', profile = null, loadedUser = null, busy = false;
+  const exam = params.get('exam') === 'ege' ? 'ege' : 'oge';
+  const role = params.get('role') === 'teacher' ? 'teacher' : 'student';
+  document.querySelector(`input[name="exam"][value="${exam}"]`).checked = true;
+  document.querySelector(`input[name="role"][value="${role}"]`).checked = true;
+
+  function message(text, error = false) {
+    const el = $('notice');
+    el.hidden = !text;
+    el.textContent = text;
+    el.classList.toggle('error', error);
+  }
+  function show(id) {
+    ['not-configured','auth-view','profile-view'].forEach(key => $(key).hidden = key !== id);
+  }
+  function setTab(next) {
+    tab = next;
+    document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active',el.dataset.tab === next));
+    $('signup-fields').hidden = next === 'signin';
+    $('full-name').required = next === 'signup';
+    $('password').autocomplete = next === 'signin' ? 'current-password' : 'new-password';
+    $('submit-auth').textContent = next === 'signin' ? 'Войти' : 'Зарегистрироваться';
+    message('');
+  }
+  document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click',()=>setTab(button.dataset.tab)));
+
+  async function run(button, work) {
+    if (busy) return;
+    busy = true; message('');
+    if (button) button.disabled = true;
+    try { await work(); }
+    catch (error) { message(error.message || 'Не получилось. Попробуйте позже.', true); }
+    finally { busy = false; if (button) button.disabled = false; }
+  }
+  $('auth-form').addEventListener('submit', event => {
+    event.preventDefault();
+    run($('submit-auth'), async () => {
+      const form = new FormData(event.currentTarget);
+      const email = String(form.get('email')||'').trim();
+      const password = String(form.get('password')||'');
+      if (tab === 'signup') {
+        const full_name = String(form.get('full_name')||'').trim().slice(0,100);
+        if (!full_name) throw new Error('Напишите имя, как к вам обращаться.');
+        const options = {data:{full_name,role:form.get('role'),target_exam:form.get('exam')},
+          emailRedirectTo:location.origin+'/account/'};
+        const {data,error} = await client.auth.signUp({email,password,options});
+        if (error) throw error;
+        if (!data.session) message('Проверьте почту: подтвердите адрес по ссылке, затем войдите здесь.');
+        else { await cloud.refresh(); await loadUser(); }
+      } else {
+        const {error} = await client.auth.signInWithPassword({email,password});
+        if (error) throw error;
+        await cloud.refresh();
+        await loadUser();
+      }
+    });
+  });
+
+  async function loadUser() {
+    const user = cloud.user;
+    if (!user) { loadedUser = null; profile = null; show('auth-view');return; }
+    if (loadedUser === user.id && profile) { show('profile-view');return; }
+    loadedUser = user.id;
+    profile = await cloud.getProfile();
+    if (!profile) {
+      const metadata = user.user_metadata || {};
+      await cloud.updateProfile({full_name:metadata.full_name||'Ученик',
+        role:metadata.role||role, target_exam:metadata.target_exam||exam});
+      profile = await cloud.getProfile();
+    }
+    $('greeting').textContent = 'Привет, ' + (profile.full_name || 'друг') + '!';
+    $('account-email').textContent = user.email || '';
+    $('profile-name').value = profile.full_name || '';
+    $('profile-exam').value = profile.target_exam || 'oge';
+    $('profile-role').value = profile.role || 'student';
+    try { localStorage.setItem('easy-chem-entry-preference-v1',JSON.stringify({role:profile.role,exam:profile.target_exam})); } catch (_) {}
+    $('continue-link').href = profile.role === 'teacher' ? '/teacher/?exam='+profile.target_exam :
+      profile.target_exam === 'ege' ? '/ege/' : '/oge/?mode=student';
+    show('profile-view');
+    await renderLinks();
+  }
+
+  $('profile-form').addEventListener('submit', event => {
+    event.preventDefault();
+    run(event.submitter,async () => {
+      await cloud.updateProfile({full_name:$('profile-name').value,role:$('profile-role').value,
+        target_exam:$('profile-exam').value});
+      profile = null;loadedUser = null;
+      await loadUser();
+      message('Профиль сохранён.');
+    });
+  });
+  $('backup-button').addEventListener('click',event => run(event.currentTarget,async () => {
+    await cloud.saveCurrent();
+    message('Результаты, которые есть на этом устройстве, отправлены в ваш аккаунт.');
+  }));
+  $('restore-button').addEventListener('click',event => {
+    if (!confirm('Это заменит локальный прогресс сохранёнными в облаке данными. Продолжить?')) return;
+    run(event.currentTarget,async () => {
+      const result = await cloud.restore({replace:true});
+      message('Восстановлено разделов: '+result.restored+'. Страница обновится.');
+      setTimeout(()=>location.reload(),700);
+    });
+  });
+  $('signout-button').addEventListener('click',event => run(event.currentTarget,async () => {
+    await cloud.signOut();
+    profile=null;loadedUser=null;
+    show('auth-view');
+    message('Вы вышли из аккаунта. Личный прогресс отделён от гостевого режима.');
+  }));
+
+  const element = (tag, text, className) => {
+    const node=document.createElement(tag);
+    if (text !== undefined) node.textContent=text;
+    if (className) node.className=className;
+    return node;
+  };
+  function actionButton(title, handler) {
+    const btn=element('button',title,'button muted');
+    btn.type='button';btn.addEventListener('click',()=>run(btn,handler));return btn;
+  }
+  async function renderLinks() {
+    const section = $('link-section');
+    section.replaceChildren();
+    section.append(element('h3',profile.role === 'teacher'?'Мои ученики':'Мой преподаватель'));
+    const help = element('p',profile.role === 'teacher'
+      ? 'Пригласите ученика по коду и подтвердите его заявку. Только после вашего решения кабинеты будут связаны. Реальные назначения пока в разработке.'
+      : 'Введите код своего учителя или репетитора. Преподаватель подтвердит заявку. Самостоятельные тренировки остаются личными.','small');
+    section.append(help);
+    if (profile.role === 'teacher') {
+      const invites=await client.from('ec_teacher_invites').select('code,exam_type,expires_at').order('created_at',{ascending:false}).limit(10);
+      if (invites.error) throw invites.error;
+      section.append(actionButton('Создать код для ученика',async () => {
+        const bytes=crypto.getRandomValues(new Uint8Array(10));
+        const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const code='EC-'+Array.from(bytes,n=>alphabet[n%alphabet.length]).join('');
+        const {error}=await client.from('ec_teacher_invites').insert({code,teacher_id:cloud.user.id,exam_type:profile.target_exam});
+        if(error)throw error;await renderLinks();message('Код создан. Передайте его ученику лично.');
+      }));
+      (invites.data||[]).filter(row=>new Date(row.expires_at)>new Date()).forEach(row=>{
+        const div=element('div',undefined,'link-row');
+        div.append(element('span',row.code+' · '+(row.exam_type==='ege'?'ЕГЭ':'ОГЭ'),'code'));
+        div.append(actionButton('Скопировать',async()=>{await navigator.clipboard.writeText(row.code);message('Код скопирован.')}));
+        section.append(div);
+      });
+    } else {
+      const row=element('div',undefined,'link-row');
+      const input=element('input');input.placeholder='EC-XXXXXXXXXX';input.maxLength=13;input.setAttribute('aria-label','Код приглашения');
+      row.append(input,actionButton('Отправить заявку',async () => {
+        const {data,error}=await client.rpc('ec_redeem_invite',{p_code:input.value});
+        if(error)throw error;
+        message('Заявка отправлена преподавателю '+data+'. Ожидайте подтверждения.');
+        await renderLinks();
+      }));
+      section.append(row);
+    }
+    const links=await client.from('ec_teacher_links').select('teacher_id,student_id,exam_type,teacher_name,student_name,status').order('requested_at',{ascending:false});
+    if(links.error)throw links.error;
+    if(!links.data?.length)section.append(element('p','Связанных кабинетов пока нет.','small'));
+    for(const link of links.data||[]) {
+      const row=element('div',undefined,'link-row');
+      const name=profile.role==='teacher'?link.student_name:link.teacher_name;
+      row.append(element('span',(name||'Участник')+' · '+(link.exam_type==='ege'?'ЕГЭ':'ОГЭ')+
+        ' · '+(link.status==='accepted'?'Подтверждено':'Ожидает подтверждения')));
+      if(profile.role==='teacher'&&link.status==='pending'){
+        row.append(actionButton('Подтвердить ученика',async()=>{
+          const {error}=await client.from('ec_teacher_links')
+            .update({status:'accepted',accepted_at:new Date().toISOString()})
+            .eq('teacher_id',link.teacher_id).eq('student_id',link.student_id).eq('exam_type',link.exam_type);
+          if(error)throw error;await renderLinks();message('Ученик подтверждён.');
+        }));
+      }
+      row.append(actionButton(link.status==='pending'?'Отменить заявку':'Разорвать связь',async()=>{
+        if(!confirm('Удалить '+(link.status==='pending'?'заявку':'связь')+' с '+(name||'участником')+'?'))return;
+        const {error}=await client.from('ec_teacher_links').delete()
+          .eq('teacher_id',link.teacher_id).eq('student_id',link.student_id).eq('exam_type',link.exam_type);
+        if(error)throw error;await renderLinks();message('Связь удалена.');
+      }));section.append(row);
+    }
+  }
+  if (!cloud?.configured) show('not-configured');
+  else {
+    show('auth-view');setTab('signup');
+    cloud.onChange(({user}) => {
+      if(!user && loadedUser){loadedUser=null;profile=null;show('auth-view');}
+      if(user && loadedUser!==user.id)loadUser().catch(e=>message(e.message,true));
+    });
+  }
+})();

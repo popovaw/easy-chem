@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#351d93">
+  <meta name="description" content="Единый вход ученика Easy-Chem: ОГЭ, ЕГЭ, задания и личный прогресс.">
+  <title>Кабинет ученика · Easy-Chem</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/brand-overrides.css">
+  <link rel="stylesheet" href="/assets/hub.css">
+  <script src="/assets/entry-preferences.js"></script>
+  <script src="/assets/pwa-ui.js" defer></script>
+</head>
+<body data-easy-home>
+  <div class="site-wrap hub-layout">
+    <header class="site-header hub-header">
+      <a href="/?choose=1" class="brand" aria-label="Easy-Chem, выбор раздела"><img src="/assets/icon.svg" width="43" height="43" alt=""><span>Easy<span class="brand-mark">-Chem</span><small>химия с пониманием</small></span></a>
+      <nav class="hub-nav"><a href="/?choose=1">Выбрать раздел</a></nav>
+      <button class="install-cta" type="button" data-install-app>На телефон</button>
+    </header>
+    <main>
+      <section class="hub-hero" aria-labelledby="student-title">
+        <span class="section-kicker">ПЕРВЫЙ ВХОД · УЧЕНИК</span>
+        <h1 id="student-title">С чего начнём <em>твой путь?</em></h1>
+        <p>Один раз выбери экзамен. В следующий раз ты сразу попадёшь к своим заданиям, повторениям и новым темам.</p>
+        <p class="hub-status-note">Пока выбор запоминается только на этом устройстве. Настоящая регистрация и синхронизация появятся позднее.</p>
+      </section>
+      <section class="hub-section" aria-label="Выбор экзамена">
+        <div class="hub-card-grid">
+          <a class="hub-route-card" href="/oge/?mode=student" data-entry-role="student" data-entry-exam="oge"><span class="hub-route-badge">9 КЛАСС</span><strong>ОГЭ по химии</strong><span>Задания учителя, тесты по номерам, повторения и новые темы.</span><span class="hub-card-action">Начать подготовку к ОГЭ</span></a>
+          <a class="hub-route-card hub-route-ege" href="/ege/" data-entry-role="student" data-entry-exam="ege"><span class="hub-route-badge">11 КЛАСС</span><strong>ЕГЭ по химии</strong><span>Тот же понятный маршрут плюс карточки ChemFit. База заданий пополняется.</span><span class="hub-card-action">Начать подготовку к ЕГЭ</span></a>
+        </div>
+      </section>
+      <aside class="hub-kind-note"><span aria-hidden="true">♡</span><p>Каждый маленький шаг ведёт тебя к большой цели. Ошибаться не страшно — мы будем разбираться вместе.</p></aside>
+    </main>
+    <footer class="hub-footer"><a href="/?choose=1">Сменить выбор</a><span>Полностью бесплатно · Без обязательной регистрации на этом этапе</span></footer>
+  </div>
+</body>
+</html>

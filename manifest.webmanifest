@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Easy-Chem — химия шаг за шагом",
+  "short_name": "Easy-Chem",
+  "description": "Бесплатные тренажёры ОГЭ, ЕГЭ и ChemFit по химии",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fcfaff",
+  "theme_color": "#351d93",
+  "icons": [
+    {"src":"/assets/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
+    {"src":"/assets/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}
