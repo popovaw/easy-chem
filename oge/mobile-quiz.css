@@ -49,3 +49,18 @@
   .student-work-actions .btn{min-height:52px}
   .student-control-note{display:none}
 }
+/* Mobile focus mode: no multirow navigation while the pupil is answering. */
+@media(max-width:760px){
+  body.student-mode:has(.student-work-card) .easy-module-bar,
+  body.student-mode:has(.student-finish) .easy-module-bar,
+  body.student-mode:has(.student-finish) .topbar{display:none!important}
+  body.student-mode:has(.student-work-card) .student-intro{display:flex!important;justify-content:flex-start;margin:0 0 7px}
+  body.student-mode:has(.student-work-card) .student-intro-brand{display:none!important}
+  body.student-mode:has(.student-work-card) .student-intro .btn{min-height:36px;padding:7px 12px;font-size:12px;width:auto}
+  body.student-mode:has(.student-finish) .content{padding:12px 11px 40px}
+  body.student-mode:has(.student-finish) .student-intro{display:none}
+  .student-feedback{grid-template-columns:28px minmax(0,1fr);gap:10px;padding:14px 11px}
+  .student-feedback-icon{width:28px;height:28px;font-size:17px}
+  .student-final-review summary{padding:13px 12px;align-items:center}
+  .student-final-review details>div{padding:0 12px 13px}
+}
