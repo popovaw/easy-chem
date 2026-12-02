@@ -5,7 +5,6 @@
   if (!root) return;
   const one = (s, p=root) => p.querySelector(s);
   const esc = x => String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const touch = () => !!window.matchMedia?.("(pointer:coarse)").matches;
   function parseMatch(text) {
     const lines = String(text||"").replace(/\r/g,"").split("\n");
     const first = lines.findIndex(s => /^\s*А\)\s*/.test(s));
@@ -48,17 +47,6 @@
     updateSubmit(card,input);
     return true;
   }
-  function keypad(input){
-    if(!touch())return;
-    input.readOnly=true;input.setAttribute("inputmode","none");input.setAttribute("aria-label","Выбранные цифры ответа");
-    input.dataset.easyMax=input.placeholder.includes("231")?"3":"12";
-    const keys=[..."1234567890"].map(x=>'<button type="button" data-easy-digit="'+x+'">'+x+'</button>').join("");
-    const pad=document.createElement("div");pad.className="easy-digit-pad";
-    pad.innerHTML='<div class="easy-pad-hint">Нажимай на цифры, чтобы не открывать клавиатуру</div><div class="easy-pad-buttons">'+keys+
-      '<button type="button" data-easy-delete aria-label="Удалить последнюю цифру">⌫</button>'+
-      '<button type="button" data-easy-clear>Очистить</button></div>';
-    input.insertAdjacentElement("afterend",pad);
-  }
   function enhance(){
     const card=one(".student-work-card");
     if(!card||card.dataset.easyReady)return false;
@@ -66,59 +54,26 @@
     const input=one("#student-answer",card),body=one(".student-task-statement>div",card);
     if(!input||!body)return true;
     if(input.type==="text"&&/^\s*А\)\s/m.test(body.textContent||"")&&formatMatch(card,body,input))return true;
-    if(input.type==="text"&&input.inputMode==="numeric")keypad(input);
     return true;
   }
+  // OGE-specific matching only; mobile keypad/scroll live in the shared component.
   root.addEventListener("click",event=>{
-    const input=one("#student-answer");if(!input)return;
-    const m=event.target.closest("[data-easy-match-index]");
-    const d=event.target.closest("[data-easy-digit]");
-    const back=event.target.closest("[data-easy-delete]");
-    const clear=event.target.closest("[data-easy-clear]");
-    if(m){
-      const index=Number(m.dataset.easyMatchIndex);
-      const chars=(input.value||"???").padEnd(3,"?").slice(0,3).split("");
-      chars[index]=m.dataset.easyMatchDigit;input.value=chars.join("");
-      root.querySelectorAll('[data-easy-match-index="'+index+'"]').forEach(btn=>{
-        const selected=btn.dataset.easyMatchDigit===chars[index];
-        btn.classList.toggle("selected",selected);btn.setAttribute("aria-pressed",String(selected));
-      });
-      updateSubmit(one(".student-work-card"),input);
-    }else if(d||back||clear){
-      const max=Number(input.dataset.easyMax||12);
-      if(d&&input.value.length<max)input.value+=d.dataset.easyDigit;
-      else if(back)input.value=input.value.slice(0,-1);
-      else if(clear)input.value="";
-    }else return;
+    const button=event.target.closest("[data-easy-match-index]");
+    if(!button)return;
+    const input=one("#student-answer");
+    if(!input||input.type!=="hidden")return;
+    const index=Number(button.dataset.easyMatchIndex);
+    const chars=(input.value||"???").padEnd(3,"?").slice(0,3).split("");
+    chars[index]=button.dataset.easyMatchDigit;input.value=chars.join("");
+    root.querySelectorAll('[data-easy-match-index="'+index+'"]').forEach(option=>{
+      const selected=option.dataset.easyMatchDigit===chars[index];
+      option.classList.toggle("selected",selected);
+      option.setAttribute("aria-pressed",String(selected));
+    });
+    updateSubmit(one(".student-work-card"),input);
     input.dispatchEvent(new Event("input",{bubbles:true}));
   });
-  let pending=null;
-  document.addEventListener("click",e=>{
-    const action=e.target.closest("[data-action]")?.dataset.action;
-    if(action==="student-submit-answer"||action==="student-next-question"){
-      const tag={action};pending=tag;
-      setTimeout(()=>{if(pending===tag)pending=null},1000);
-    }
-  },true);
-  function scrollToAnswer(action){
-    let target=null;
-    const finish=one(".student-finish"),feedback=one(".student-feedback");
-    if(action==="student-submit-answer"&&feedback)target=feedback;
-    else if(finish){
-      const firstError=[...root.querySelectorAll(".student-final-review details")].find(x=>x.querySelector("summary")?.textContent.includes("Есть ошибка"));
-      if(firstError){firstError.open=true;target=firstError;}else target=finish;
-    }else target=one(".student-task-statement")||one(".student-work-card");
-    if(!target)return;
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-10),behavior:"instant"});
-    }));
-  }
-  const observer=new MutationObserver(()=>{
-    const fresh=enhance();
-    if(pending&&(fresh||one(".student-finish"))){
-      const action=pending.action;pending=null;scrollToAnswer(action);
-    }
-  });
+  const observer=new MutationObserver(enhance);
   observer.observe(root,{childList:true,subtree:true});
   enhance();
 })();

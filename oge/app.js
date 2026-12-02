@@ -428,7 +428,7 @@
     const numeric=q.type==="bank"&&/^\d[\d\s,;]*$/.test(String(q.answer||""));
     const ordered=q.answerMode==="ordered";
     return '<div class="student-answer-field"><label for="student-answer">Ваш ответ</label>'+
-      (numeric?'<input id="student-answer" type="text" inputmode="numeric" autocomplete="off" placeholder="'+(ordered?'Например, 231':'Например, 26')+'" value="'+esc(answer)+'" aria-describedby="student-answer-hint">':
+      (numeric?'<input id="student-answer" type="text" inputmode="numeric" data-ec-max-length="'+String(q.answer||"").replace(/\D/g,"").length+'" autocomplete="off" placeholder="'+(ordered?'Например, 231':'Например, 26')+'" value="'+esc(answer)+'" aria-describedby="student-answer-hint">':
       '<textarea id="student-answer" rows="3" data-chem-target placeholder="Введите ответ или уравнение реакции">'+esc(answer)+'</textarea>'+
       '<div class="student-chem-keys"><button type="button" data-action="chem-format" data-kind="sub" data-target="student-answer">₂ Индекс</button><button type="button" data-action="chem-format" data-kind="super" data-target="student-answer">²⁺ Заряд</button><button type="button" data-action="chem-insert" data-symbol="→" data-target="student-answer">→</button></div>')+
       '<p id="student-answer-hint">'+(ordered?'Запиши цифры по порядку: сначала для А, затем для Б и В. Порядок важен.':numeric?'Запишите номера выбранных ответов подряд.':'Можно вводить химические формулы с телефона.')+'</p></div>';
@@ -457,8 +457,7 @@
     const heading=mark===true?'Верно!':mark===false?'Давай разберём ошибку':'Ответ записан';
     return '<section class="student-feedback '+(mark===true?'right':mark===false?'wrong':'manual')+'"><div class="student-feedback-icon">'+(mark===true?'✓':mark===false?'!':'•')+'</div><div><h3>'+heading+'</h3>'+
       (mark===null?'<p>Это авторский вопрос со свободным ответом. В прототипе он не оценивается автоматически.</p>':'')+
-      '<div class="student-given-answer"><span>Твой ответ</span><strong>'+chemDisplay(attempt.answers[i]||"—")+'</strong></div>'+
-      '<div class="student-correct-answer"><span>Правильный ответ</span><strong>'+chemDisplay(q.answer||"Не указан")+'</strong></div>'+
+      window.EasyChemQuizUI.answerSummary(attempt.answers[i]||"—",q.answer||"Не указан",chemDisplay)+
       (q.explanation?'<div class="student-solution"><strong>Разбор по шагам</strong><p>'+chemDisplay(q.explanation)+'</p></div>':'<p>Для этого вопроса отдельный разбор ещё не добавлен.</p>')+
       (q.exam==="14"?button("open-rio-theory","Читать теорию по этому вопросу","btn-subtle"):'')+'</div></section>';
   }
@@ -469,7 +468,7 @@
     const status=published?'Работа завершена':'Работа отправлена учителю';
     const details=published?'<section class="student-final-review"><h2>Разбор твоих ответов</h2>'+questions.map((q,i)=>{
       const mark=attempt.marks[i];
-      return '<details><summary><span>Задание '+(i+1)+'</span><strong>'+(mark===true?'Верно':mark===false?'Есть ошибка':'Проверка учителем')+'</strong></summary><div><div class="student-review-original"><strong>Условие и варианты ответа</strong><div>'+studentQuestionReview(q,true,attempt.answers[i]||'')+'</div></div><p><b>Твой ответ:</b> '+chemDisplay(attempt.answers[i]||'—')+'</p><p><b>Правильный ответ:</b> '+chemDisplay(q.answer||'—')+'</p>'+(q.explanation?'<p>'+chemDisplay(q.explanation)+'</p>':'')+'</div></details>';
+      return '<details><summary><span>Задание '+(i+1)+'</span><strong>'+(mark===true?'Верно':mark===false?'Есть ошибка':'Проверка учителем')+'</strong></summary><div><div class="student-review-original"><strong>Условие и варианты ответа</strong><div>'+studentQuestionReview(q,true,attempt.answers[i]||'')+'</div></div>'+window.EasyChemQuizUI.answerSummary(attempt.answers[i]||'—',q.answer||'—',chemDisplay)+(q.explanation?'<p>'+chemDisplay(q.explanation)+'</p>':'')+'</div></details>';
     }).join('')+'</section>':'';
     return studentIntro(false)+'<section class="student-finish"><div class="student-finish-symbol">'+(published?'✓':'✉')+'</div><span class="student-step-tag">'+assignedMode(assignment.mode)+'</span><h1>'+status+'</h1>'+
       '<p>'+(published?'Каждый маленький шаг ведёт тебя к большой цели. Посмотри, что уже получается, а что стоит повторить.':'Ответы сохранены. Пока преподаватель не опубликует результат, правильные ответы, баллы и разбор недоступны.')+'</p>'+

@@ -265,8 +265,7 @@
     const structured=window.EgeQuestionLayout.parse(q.question);
     const digits=String(q.answer||"").replace(/\s/g,"");
     const showPad=numeric&&!structured.isChoice&&/^[1-5]{2,5}$/.test(digits);
-    const answerBox=showPad?'<div class="eg-response"><label class="eg-label" for="q-answer">Твой ответ</label><input id="q-answer" class="eg-input" inputmode="numeric" autocomplete="off" value="'+h(val)+'" placeholder="Например, 254" />'+
-      '<div class="eg-chem-keys">'+[1,2,3,4,5].map(n=>'<button data-action="digit" data-digit="'+n+'">'+n+'</button>').join("")+'<button data-action="back-digit" aria-label="Удалить последнюю цифру">⌫</button></div><p class="eg-muted">Цифры можно нажимать или вводить с клавиатуры.</p></div>':
+    const answerBox=showPad?'<div class="eg-response"><label class="eg-label" for="q-answer">Твой ответ</label><input id="q-answer" class="eg-input" inputmode="numeric" data-ec-keypad data-ec-digits="12345" data-ec-max-length="'+digits.length+'" autocomplete="off" value="'+h(val)+'" placeholder="Например, 254" /></div>':
       '<div class="eg-response"><label class="eg-label" for="q-answer">'+(numeric?"Твой ответ":"Запиши своё решение")+'</label>'+
       (numeric?'<input id="q-answer" class="eg-input" inputmode="decimal" autocomplete="off" value="'+h(val)+'" placeholder="Введи ответ"/>':
       '<textarea id="q-answer" class="eg-textarea" rows="5" placeholder="Запиши ответ, уравнения или расчёты">'+h(val)+'</textarea>'+answerToolbar())+
@@ -274,7 +273,8 @@
     const mark=session.marks[i];
     const result=revealed?'<div class="eg-result '+(mark===true?"":mark===false?"wrong":"manual")+'"><h3>'+ (mark===true?"Верно!":mark===false?"Давай разберём ответ":"Сверь своё решение")+'</h3>'+
       '<p>'+ (mark===null?"Развёрнутые ответы нельзя надёжно проверить по совпадению текста. Сравни решение с образцом.":mark?"Отлично, продолжай!":"Разберись, где возникло расхождение.")+'</p>'+
-      '<div class="eg-answer"><strong>Ответ:</strong> '+chem(q.answer)+'<br><br><strong>Разбор:</strong> '+chem(q.explanation||"Пояснение ещё уточняется")+'</div>'+
+      window.EasyChemQuizUI.answerSummary(val||"—",q.answer||"—",chem)+
+      '<div class="eg-answer"><strong>Разбор:</strong> '+chem(q.explanation||"Пояснение ещё уточняется")+'</div>'+
       (mark===null?'<div class="eg-actions" style="margin-top:14px">'+b("self-grade","Разобрался, всё верно","eg-button small",'data-mark="correct"')+b("self-grade","Нужно повторить","eg-button small muted",'data-mark="wrong"')+'</div>':"")+'</div>':"";
     return '<div class="eg-row" style="margin-bottom:18px">'+b("leave-quiz","В кабинет","eg-button muted")+badge(isControl?"Контрольная · ответы скрыты":"Тренировка · с разбором",isControl?"amber":"green")+'</div>'+
       '<div class="eg-quiz-layout"><article class="eg-task"><div class="eg-task-head"><div class="eg-task-meta">'+badge("Задание №"+q.exam_task_no)+badge("Код "+q.id,"gray")+'</div><span class="eg-muted">'+(i+1)+' из '+session.questionIds.length+'</span></div>'+
@@ -291,12 +291,24 @@
   function quizFinished(){
     const s=session,checked=s.marks.filter(m=>m!==null).length,correct=s.marks.filter(m=>m===true).length;
     const control=s.mode==="control";
+    // Do not reveal test keys in control mode before the teacher publishes results.
+    const review=!control?'<section class="eg-final-review"><h2>Разбор выполненных заданий</h2>'+
+      s.questionIds.map((id,i)=>{
+        const q=getQuestion(id);if(!q)return "";
+        const given=s.answers[i]||"—",mark=s.marks[i];
+        return '<details><summary><span>№ '+h(q.exam_task_no)+' · Задание '+(i+1)+'</span><strong>'+
+          (mark===true?"Верно":mark===false?"Есть ошибка":"Самопроверка")+
+          '</strong></summary><div>'+taskText(q,given,true)+
+          window.EasyChemQuizUI.answerSummary(given,q.answer||"—",chem)+
+          '<div class="eg-answer"><strong>Разбор:</strong> '+chem(q.explanation||"Пояснение ещё уточняется")+
+          '</div></div></details>';
+      }).join("")+'</section>':"";
     return heading("ТРЕНИРОВКА ЗАВЕРШЕНА",control?"Работа отправлена преподавателю":"Ещё один шаг вперёд!","Каждый маленький шаг ведёт тебя к большой цели.")+
       '<section class="eg-card" style="max-width:760px"><div class="eg-emoji" style="font-size:40px">🎓</div><h2>'+h(s.title)+'</h2><p>'+s.questionIds.length+' заданий пройдено. '+
       (control?"В контрольной ответы и разбор откроются только после публикации преподавателем.":"Можно продолжить подготовку, повторить попытку или посмотреть статистику.")+'</p>'+
       (!control?'<div class="eg-metric">'+correct+' из '+checked+'</div><p>Задания с развёрнутыми ответами учитываются после самопроверки.</p>':badge("Ожидает решения преподавателя","amber"))+
       '<div class="eg-actions" style="margin-top:20px">'+b("finish-home","На главную","eg-button primary")+b("finish-stats","Моя статистика","eg-button")+
-      (!control?b("finish-repeat","Новая тренировка","eg-button muted"):"")+'</div></section>';
+      (!control?b("finish-repeat","Новая тренировка","eg-button muted"):"")+'</div></section>'+review;
   }
   function completeSession(){
     session.completed=true;
@@ -560,11 +572,6 @@
       session.marks[session.index]=correct;
       if(!session.recorded[session.index]){touchProgress(q,correct);session.recorded[session.index]=true}
       render();return;
-    }
-    if(action==="digit"||action==="back-digit"){
-      const input=el("#q-answer");if(!input)return;
-      input.value=action==="digit"?input.value+btn.dataset.digit:input.value.slice(0,-1);input.focus();
-      return;
     }
     if(action==="chem-insert"||action==="chem-convert"){
       const f=el("#q-answer");if(!f)return;

@@ -1,10 +1,10 @@
 /* Public learning files only. Never cache auth, API or student submissions. */
-const CACHE_NAME = 'easy-chem-static-v8';
+const CACHE_NAME = 'easy-chem-static-v9';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/assets/site.css', '/assets/brand-overrides.css', '/assets/hub.css', '/assets/home-progress.js', '/assets/entry-preferences.js',
   '/assets/cloud-config.js', '/assets/cloud.js',
-  '/assets/heritage-logo.jpeg', '/assets/pwa-ui.js', '/assets/pwa-chrome.css',
+  '/assets/heritage-logo.jpeg', '/assets/quiz-ui.js', '/assets/quiz-ui.css', '/assets/pwa-ui.js', '/assets/pwa-chrome.css',
   '/assets/icon.svg', '/assets/icon-192.png', '/assets/icon-512.png',
   '/assets/apple-touch-icon.png', '/ege/', '/student/', '/teacher/',
   '/ege/app.css','/ege/ege.css','/ege/ege.js','/ege/chem-utils.js','/ege/question-layout.js',

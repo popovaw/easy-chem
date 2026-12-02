@@ -1,0 +1,133 @@
+/* Easy-Chem shared learner interface v1: OGE and EGE.
+   Keep exam-specific scientific layouts in their respective adapters. */
+:root{
+  --ec-study-purple:#5b4cd5;
+  --ec-study-border:#e3e6f2;
+  --ec-study-ink:#293650;
+  --ec-study-muted:#73809a;
+  --ec-study-surface:#f8faff;
+}
+:is(.student-work-card,.eg-task){
+  border-radius:20px;
+  border:1px solid var(--ec-study-border);
+  background:#fff;
+  min-width:0;
+}
+:is(.student-task-statement,.eg-task-content){
+  color:var(--ec-study-ink);
+  overflow-wrap:anywhere;
+}
+:is(.student-work-progress,.eg-quiz-layout .eg-progress){
+  height:8px;
+  border-radius:20px;
+  background:#ececf6;
+  overflow:hidden;
+}
+:is(.student-work-progress > span,.eg-quiz-layout .eg-progress > i){
+  background:linear-gradient(90deg,#6e61d9,#3ba98b);
+  border-radius:20px;
+}
+:is(.student-work-actions .btn,.eg-task-footer .eg-button.primary){
+  min-height:50px;
+  font-weight:750;
+  border-radius:12px;
+}
+:is(.student-feedback,.eg-result){
+  border-radius:15px;
+  scroll-margin-top:14px;
+}
+.ec-number-pad{margin:9px 0 14px}
+.ec-number-pad-hint{
+  margin:0 0 9px!important;
+  color:var(--ec-study-muted)!important;
+  font-size:13px!important;
+  line-height:1.45!important;
+}
+.ec-number-pad-keys{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:8px;
+}
+.ec-number-pad-keys button{
+  border:1px solid #d7d1ee;
+  border-radius:11px;
+  min-height:48px;
+  padding:8px 4px;
+  background:#f5f2ff;
+  color:#5042b3;
+  font:750 19px/1.2 system-ui,-apple-system,sans-serif;
+  touch-action:manipulation;
+}
+.ec-number-pad-keys [data-ec-back]{color:#ad5e50;background:#fff5f1}
+.ec-number-pad-keys [data-ec-clear]{font-size:13px;background:#fff}
+.ec-number-pad-keys button:focus-visible{outline:3px solid #a69aed;outline-offset:2px}
+:is(.student-answer-field input,.eg-response input)[readonly][data-ec-pad-ready]{
+  caret-color:transparent;
+  background:#fdfcff;
+}
+.eg-student-answer{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:6px 12px;
+  margin:11px 0;
+  font-size:15px;
+}
+.eg-student-answer b{color:#5750bd}
+.eg-final-review{max-width:900px;margin:20px 0 0}
+.eg-final-review h2{font-size:21px;margin:0 0 12px}
+.eg-final-review details{
+  border:1px solid var(--ec-study-border);
+  background:#fff;
+  border-radius:13px;
+  margin:10px 0;
+  overflow:hidden;
+}
+.eg-final-review summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:15px;
+  cursor:pointer;
+  font-size:15px;
+}
+.eg-final-review details > div{padding:0 14px 18px}
+.eg-final-review .eg-task-content{font-size:15px;margin:12px 0}
+.eg-final-review .eg-task-statement{font-size:16px;line-height:1.55}
+.eg-final-review .eg-task-option{padding:10px;font-size:14px;min-height:45px}
+@media(max-width:760px){
+  /* Use exactly the same compact learning screen in both exams. */
+  body:has(.student-work-card) .easy-module-bar,
+  body:has(.eg-quiz-layout) .easy-module-bar,
+  body:has(.student-work-card) .topbar,
+  body:has(.eg-quiz-layout) .topbar{display:none!important}
+  body:has(.eg-quiz-layout) .content{padding:10px 11px 45px}
+  body:has(.eg-quiz-layout) .eg-quiz-layout{grid-template-columns:1fr}
+  body:has(.eg-quiz-layout) .eg-side-summary{display:none}
+  body:has(.eg-quiz-layout) .eg-task{
+    padding:16px 13px;
+    border-radius:16px;
+  }
+  body:has(.eg-quiz-layout) .eg-task-content{margin:12px 0 17px;font-size:15px}
+  body:has(.eg-quiz-layout) .eg-task-statement{font-size:16px;line-height:1.55;margin:0 0 13px}
+  body:has(.eg-quiz-layout) .eg-task-option{padding:12px;min-height:49px}
+  body:has(.eg-quiz-layout) .eg-task-session{margin:10px 0 0}
+  body:has(.eg-quiz-layout) .eg-task-footer{padding-top:12px;margin-top:11px}
+  body:has(.eg-quiz-layout) .eg-task-footer .eg-muted{display:none}
+  body:has(.eg-quiz-layout) .eg-task-footer .eg-actions{width:100%}
+  body:has(.eg-quiz-layout) .eg-task-footer .eg-actions .eg-button.primary{flex:1}
+  .ec-number-pad-keys{gap:7px}
+  .ec-number-pad-keys button{min-height:50px}
+  .eg-final-review details>div{padding:0 11px 12px}
+  .eg-final-review summary{padding:12px}
+}
+
+/* The same answer comparison in OGE and EGE (practice only). */
+.ec-answer-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:13px 0 17px}
+.ec-answer-summary>div{background:#fff;border:1px solid #e2e5f0;border-radius:11px;padding:12px;min-width:0}
+.ec-answer-summary>div:last-child{background:#f0faf5;border-color:#d1ebe0}
+.ec-answer-summary span{display:block;font-size:13px;color:#748099;margin-bottom:5px}
+.ec-answer-summary strong{font-size:18px;color:#2e3a54;overflow-wrap:anywhere;white-space:pre-wrap}
+.ec-answer-summary>div:last-child strong{color:#187357}
+@media(max-width:420px){.ec-answer-summary{grid-template-columns:1fr;gap:7px}}
