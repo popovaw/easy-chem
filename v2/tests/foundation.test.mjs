@@ -64,6 +64,30 @@ test("Ordered EGE questions keep the clicking order visible and checked in order
   assert.equal(gradeAnswer(q,"342"),true);
   assert.equal(gradeAnswer(q,"243"),false);
 });
+test("EGE №2 BCF358 shows the actual question before the element list",()=>{
+  const data=JSON.parse(read("ege/questions.json"));
+  const item=data.questions.find(q=>q.id==="BCF358");
+  assert.ok(item);
+  const q={id:item.id,exam:"ege",number:item.exam_task_no,answer:item.answer,
+           statement:item.question,answerMode:"set"};
+  const parsed=describeQuestion(q);
+  assert.equal(parsed.kind,"choice");
+  assert.equal(parsed.compactElements,true);
+  assert.equal(parsed.options[4].text,"Mg");
+  assert.match(parsed.prompt,/Определите элементы, атомы которых/);
+  assert.doesNotMatch(parsed.options[4].text,/Задание №2/);
+  const html=renderQuestion(q);
+  assert.ok(html.indexOf("question-prompt") < html.indexOf("element-choices"));
+  assert.match(html,/data-choice="5"/);
+  assert.match(html,/Запишите в поле ответа/);
+});
+test("When the FIPI question text was damaged, no misleading fifth option is shown",()=>{
+  const item=JSON.parse(read("ege/questions.json")).questions.find(q=>q.id==="13374D");
+  const view=describeQuestion({id:item.id,exam:"ege",number:2,statement:item.question,answerMode:"set"});
+  assert.equal(view.kind,"raw");
+  assert.match(renderQuestion({id:item.id,exam:"ege",number:2,statement:item.question,answerMode:"set"}),/Нужно проверить распознавание/);
+});
+
 test("Damaged FIPI 29C9D2 is displayed from visually checked layout without changing bank",()=>{
   const task={exam:"oge",id:"FIPI-29C9D2",answer:"244",answerMode:"ordered",statement:"Al H SO 2 4 → broken"};
   const view=describeQuestion(task);

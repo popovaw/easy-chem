@@ -22,6 +22,39 @@ function parseSimpleChoices(original) {
   if(!last.text)return null;
   return {stem,options,closing};
 }
+
+// ЕГЭ №1–3: the source sometimes places the actual question AFTER the
+// list of elements. This moves only visually unambiguous text; bank unchanged.
+function promoteExamPrompt(view,q){
+  if(q.exam!=="ege" || q.number<1 || q.number>3 ||
+     !/ряд химических элементов|следующий ряд химических элементов/i.test(view.stem) ||
+     !view.options?.length || !view.options.every(o=>/^[A-Z][a-z]?$/.test(o.text.trim()))) {
+    // In some records the final option contains the task and therefore is not
+    // a bare chemical symbol yet; inspect it separately below.
+    if(q.exam!=="ege" || q.number<1 || q.number>3 ||
+       !/химических элементов/i.test(view.stem) || view.options?.length!==5 ||
+       !view.options.slice(0,4).every(o=>/^[A-Z][a-z]?$/.test(o.text.trim()))) return view;
+  }
+  const last=view.options[view.options.length-1];
+  // The generic parser may have moved "Впишите правильный ответ" into
+  // closing. Rejoin for analysis, then split at the explicit task marker.
+  const originalTail=last.text+(view.closing?" "+view.closing:"");
+  const marker=originalTail.match(/(?:\n\s*\n|\.\s+|\s+)(?:[–—-]\s*)?Задание\s*№\s*(\d+)\.\s*/iu);
+  if(!marker || marker.index===undefined || Number(marker[1])!==Number(q.number))return view;
+  const before=originalTail.slice(0,marker.index).trim();
+  const after=originalTail.slice(marker.index+marker[0].length).trim();
+  // The element symbol must remain intact; reject ambiguous source fragments.
+  const symbol=before.match(/^([A-Z][a-z]?)([\s\S]*)$/);
+  if(!symbol || !after || after.length<20 || after.length>2000)return view;
+  let supplementary=symbol[2].trim();
+  if(supplementary && !/^(?:Ответом\s+в\s+заданиях|Ответом\s+в\s+задании|Задание\s*№|Для\s+заданий)/i.test(supplementary))
+    return view;
+  const prompt=after.replace(/^Впишите\s+правильный\s+ответ\s*\.\s*/iu,"").trim();
+  if(prompt.length<20 || !/^(?:Определите|Из\s+указанных|Из\s+числа|Выберите|Расположите|Укажите|Какие|В\s+каком|Сколько|Какое|Какой|Установите)/iu.test(prompt))
+    return view;
+  const options=view.options.map((entry,i)=>i===view.options.length-1?{...entry,text:symbol[1]}:entry);
+  return {...view,options,prompt,context:view.stem,supplementary,closing:"",compactElements:true};
+}
 function parseMatching(original) {
   const lines = String(original || "").split("\n").map(s=>s.trim()).filter(Boolean);
   let left = [],right = [];
@@ -58,7 +91,13 @@ export function describeQuestion(q) {
   const verifiedView = verified[q.exam+":"+q.id];
   if (verifiedView) return {...verifiedView, verified:true};
   const options=parseSimpleChoices(q.statement);
-  if(options)return {kind:"choice",isOrdered:q.answerMode==="ordered",...options};
+  if(options) {
+    const choice=promoteExamPrompt({kind:"choice",isOrdered:q.answerMode==="ordered",...options},q);
+    // A damaged PDF tail must not masquerade as selectable option 5.
+    if(q.exam==="ege" && !choice.prompt && /Задание\s*№\s*\d+/iu.test(choice.options.at(-1)?.text||""))
+      return {kind:"raw",caution:"Нужно проверить распознавание задания по первоисточнику.",statement:q.statement};
+    return choice;
+  }
   if(q.answerMode==="ordered") {
     const matching=parseMatching(q.statement);
     if(matching)return {kind:"matching",intro:q.statement.split("\n")[0],leftTitle:"Позиции А–В",rightTitle:"Варианты 1–5",...matching};
@@ -80,7 +119,11 @@ export function renderQuestion(q, chosen = "") {
       '</section></div>';
   }
   if(view.kind==="choice"){
-    return '<div class="question-stem">'+h(view.stem)+'</div><div class="choice-list">'+view.options.map(item=>
+    return (view.prompt?'<div class="question-prompt" role="heading" aria-level="2">'+h(view.prompt)+'</div>'+
+      '<div class="question-context"><div class="question-context-label">Используй ряд элементов</div><p>'+h(view.context)+'</p>'+
+      (view.supplementary?'<p>'+h(view.supplementary)+'</p>':'')+'</div>':
+      '<div class="question-stem">'+h(view.stem)+'</div>')+
+      '<div class="choice-list'+(view.compactElements?' element-choices':'')+'">'+view.options.map(item=>
       '<button type="button" class="choice'+(chosen.includes(item.n)?" selected":"")+
       '" data-choice="'+item.n+'" aria-pressed="'+Boolean(chosen.includes(item.n))+'">'+
       '<b>'+h(item.n)+'</b><span>'+h(item.text)+'</span><i aria-hidden="true">'+(chosen.includes(item.n)?(view.isOrdered?chosen.indexOf(item.n)+1:"✓"):"")+'</i></button>'
