@@ -58,7 +58,7 @@ export function describeQuestion(q) {
   const verifiedView = verified[q.exam+":"+q.id];
   if (verifiedView) return {...verifiedView, verified:true};
   const options=parseSimpleChoices(q.statement);
-  if(options && q.answerMode!=="ordered")return {kind:"choice",...options};
+  if(options)return {kind:"choice",isOrdered:q.answerMode==="ordered",...options};
   if(q.answerMode==="ordered") {
     const matching=parseMatching(q.statement);
     if(matching)return {kind:"matching",intro:q.statement.split("\n")[0],leftTitle:"Позиции А–В",rightTitle:"Варианты 1–5",...matching};
@@ -83,7 +83,7 @@ export function renderQuestion(q, chosen = "") {
     return '<div class="question-stem">'+h(view.stem)+'</div><div class="choice-list">'+view.options.map(item=>
       '<button type="button" class="choice'+(chosen.includes(item.n)?" selected":"")+
       '" data-choice="'+item.n+'" aria-pressed="'+Boolean(chosen.includes(item.n))+'">'+
-      '<b>'+h(item.n)+'</b><span>'+h(item.text)+'</span><i aria-hidden="true">'+(chosen.includes(item.n)?"✓":"")+'</i></button>'
+      '<b>'+h(item.n)+'</b><span>'+h(item.text)+'</span><i aria-hidden="true">'+(chosen.includes(item.n)?(view.isOrdered?chosen.indexOf(item.n)+1:"✓"):"")+'</i></button>'
     ).join("")+'</div>'+(view.closing?'<p class="question-closing">'+h(view.closing)+'</p>':"");
   }
   return '<div class="question-raw">'+h(q.statement)+'</div>'+
@@ -99,7 +99,9 @@ export function renderInput(q, chosen = "") {
        '" class="'+(chosen[i]===option.n?"selected":"")+'" aria-pressed="'+Boolean(chosen[i]===option.n)+'">'+option.n+'</button>'
      ).join("")+'</div></div>').join("")+'</div>';
  }
- if(view.kind==="choice")return '<p class="answer-hint">Выбери '+q.answer.length+' '+(q.answer.length===1?"вариант":"варианта")+'. Можно изменить выбор до проверки.</p>';
+ if(view.kind==="choice")return '<p class="answer-hint" id="choice-progress">'+
+   (view.isOrdered?'Выбирай '+q.answer.length+' цифры в нужном порядке. Сейчас: '+(chosen||"—"):
+   'Выбери '+q.answer.length+' '+(q.answer.length===1?"вариант":"варианта")+'. Можно изменить выбор до проверки.')+'</p>';
  const digits = /^\d{1,8}$/.test(q.answer) && q.safeToGrade;
  if(digits)return '<h3 class="answer-title">Твой ответ</h3><output class="answer-output">'+h(chosen||"Нажимай на цифры")+
    '</output><div class="digit-pad">'+[1,2,3,4,5,6,7,8,9,0].map(n=>'<button data-digit="'+n+'">'+n+'</button>').join("")+

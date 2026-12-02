@@ -199,8 +199,13 @@ function updateChoiceButtons(){
    const selected=s.answer.includes(btn.dataset.choice);
    btn.classList.toggle("selected",selected);
    btn.setAttribute("aria-pressed",String(selected));
-   const icon=btn.querySelector("i");if(icon)icon.textContent=selected?"✓":"";
+   const icon=btn.querySelector("i");
+   const ordered=s.questions[s.index].answerMode==="ordered";
+   if(icon)icon.textContent=selected?(ordered?s.answer.indexOf(btn.dataset.choice)+1:"✓"):"";
  });
+ const progress=container.querySelector("#choice-progress");
+ if(progress&&s.questions[s.index].answerMode==="ordered")
+   progress.textContent="Выбирай цифры в нужном порядке. Сейчас: "+(s.answer||"—");
  const check=container.querySelector('[data-action="check-answer"]');
  if(check)check.disabled=s.answer.length!==s.questions[s.index].answer.length;
 }

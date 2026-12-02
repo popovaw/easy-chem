@@ -52,6 +52,18 @@ test("iPhone layout uses the same large choice buttons for both exams",()=>{
   assert.match(html,/data-choice="2"/);
   assert.match(html,/aria-pressed="true"/);
 });
+test("Ordered EGE questions keep the clicking order visible and checked in order",()=>{
+  const q={exam:"ege",id:"E42270",answer:"342",answerMode:"ordered",safeToGrade:true,
+    statement:"Для выполнения задания используйте элементы: 1) Fe 2) Mg 3) S 4) P 5) Cu. Расположите выбранные элементы в нужной последовательности."};
+  const view=describeQuestion(q);
+  assert.equal(view.kind,"choice");
+  assert.equal(view.isOrdered,true);
+  assert.match(renderQuestion(q,"34"),/aria-pressed="true"/);
+  assert.match(renderQuestion(q,"34"),/<i aria-hidden="true">1<\/i>/);
+  assert.match(renderInput(q,"34"),/Сейчас: 34/);
+  assert.equal(gradeAnswer(q,"342"),true);
+  assert.equal(gradeAnswer(q,"243"),false);
+});
 test("Damaged FIPI 29C9D2 is displayed from visually checked layout without changing bank",()=>{
   const task={exam:"oge",id:"FIPI-29C9D2",answer:"244",answerMode:"ordered",statement:"Al H SO 2 4 → broken"};
   const view=describeQuestion(task);
