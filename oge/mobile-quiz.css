@@ -1,0 +1,51 @@
+/* Easy-Chem OGE: responsive answer selection for iPhone and Android. */
+.student-task-statement>div.easy-match-body{white-space:normal;line-height:1.48;font-size:15px}
+.easy-match-lead{margin:0 0 12px;font-size:15px;line-height:1.55}
+.easy-match-options,.easy-match-answer-list{border:1px solid #e1e5f0;border-radius:14px;padding:13px;background:white;margin:12px 0}
+.easy-match-options>b,.easy-match-answer-list>b{display:block;color:#34405b;font-size:15px;margin-bottom:10px}
+.easy-match-options ol{list-style:none;padding:0;margin:0}
+.easy-match-options li{display:flex;gap:10px;padding:10px 2px;border-bottom:1px solid #eef0f6;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.easy-match-options li:last-child{border:0}
+.easy-match-options li b{color:#6154d4;flex:0 0 23px}
+.easy-match-answer-list p{margin:0 0 10px;font-size:13px;color:#74819b;line-height:1.5}
+.easy-match-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;padding:12px 0;border-top:1px solid #e9edf5}
+.easy-match-left{display:flex;align-items:center;gap:8px;min-width:0;font-size:16px;line-height:1.4}
+.easy-match-left b{color:#6154d4}
+.easy-match-left span{min-width:0;overflow-wrap:anywhere}
+.easy-match-digits{display:flex;gap:5px}
+.easy-match-digit{min-width:38px;min-height:44px;padding:5px 8px;border:1px solid #cbc6e9;border-radius:10px;background:white;color:#5349af;font-size:17px;font-weight:750;touch-action:manipulation}
+.easy-match-digit.selected{background:#5446d1;color:white;border-color:#5446d1}
+.easy-match-digit:focus-visible,.easy-pad-buttons button:focus-visible{outline:3px solid #a7a0e6;outline-offset:2px}
+.easy-match-original{margin:12px 0;color:#74819b;font-size:12px}
+.easy-match-original summary{cursor:pointer;padding:7px 0}
+.easy-match-original>div{white-space:pre-wrap;background:#f8faff;padding:10px;border-radius:10px;overflow-wrap:anywhere}
+.easy-match-input{display:none}
+.easy-pad-hint{font-size:13px;color:#73809a;margin:10px 0 8px}
+.easy-pad-buttons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.easy-pad-buttons button{border:1px solid #d7d3ec;background:#f6f4ff;color:#5042b3;border-radius:10px;min-height:48px;font-size:19px;font-weight:750;touch-action:manipulation}
+.easy-pad-buttons [data-easy-delete]{background:#fff5f1;color:#b15f50}
+.easy-pad-buttons [data-easy-clear]{font-size:12px;grid-column:span 2;background:white}
+.student-answer-field input[readonly]{background:#fdfcff;caret-color:transparent}
+.student-feedback,.student-final-review details{scroll-margin-top:14px}
+@media(max-width:760px){
+  body.student-mode:has(.student-work-card) .topbar,
+  body.student-mode:has(.student-work-card) .student-intro,
+  body.student-mode:has(.student-work-card) .student-work-side,
+  body.student-mode:has(.student-work-card) .student-demo-disclaimer{display:none!important}
+  body.student-mode:has(.student-work-card) .content{padding:10px 11px 40px}
+  .student-work-card{padding:17px 13px;border-radius:16px}
+  .student-work-card h1{font-size:20px;margin:10px 0 6px}
+  .student-work-card .student-motto,.student-work-card .student-personal-source{display:none}
+  .student-work-progress{margin:10px 0 13px}
+  .student-task-statement{padding:13px 10px;margin-bottom:13px}
+  .student-task-statement>span{margin-bottom:6px}
+  .student-task-statement>div{font-size:15px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+  .student-task-statement>div.easy-match-body{white-space:normal}
+  .easy-match-options,.easy-match-answer-list{padding:10px}
+  .easy-match-row{grid-template-columns:1fr;gap:9px}
+  .easy-match-digits{justify-content:flex-start;gap:8px}
+  .easy-match-digit{min-width:44px}
+  .student-work-actions{margin-top:12px}
+  .student-work-actions .btn{min-height:52px}
+  .student-control-note{display:none}
+}

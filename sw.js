@@ -1,5 +1,5 @@
 /* Public learning files only. Never cache auth, API or student submissions. */
-const CACHE_NAME = 'easy-chem-static-v5';
+const CACHE_NAME = 'easy-chem-static-v6';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/assets/site.css', '/assets/brand-overrides.css', '/assets/hub.css', '/assets/home-progress.js', '/assets/entry-preferences.js',
@@ -9,7 +9,7 @@ const SHELL = [
   '/assets/apple-touch-icon.png', '/ege/', '/student/', '/teacher/',
   '/ege/app.css','/ege/ege.css','/ege/ege.js','/ege/chem-utils.js','/ege/question-layout.js',
   '/oge/', '/oge/app.css', '/oge/student.css', '/oge/student-cabinet.css',
-  '/oge/app.js', '/oge/chem-utils.js', '/oge/bank-approved.js', '/oge/bank-fipi-approved.js', '/oge/answer-utils.js',
+  '/oge/app.js', '/oge/mobile-quiz.js', '/oge/mobile-quiz.css', '/oge/chem-utils.js', '/oge/bank-approved.js', '/oge/bank-fipi-approved.js', '/oge/answer-utils.js',
   '/oge/student-cabinet.js', '/oge/rio-story.js', '/oge/rio-theory.js'
 ];
 
