@@ -433,11 +433,31 @@
       '<div class="student-chem-keys"><button type="button" data-action="chem-format" data-kind="sub" data-target="student-answer">₂ Индекс</button><button type="button" data-action="chem-format" data-kind="super" data-target="student-answer">²⁺ Заряд</button><button type="button" data-action="chem-insert" data-symbol="→" data-target="student-answer">→</button></div>')+
       '<p id="student-answer-hint">'+(ordered?'Запиши цифры по порядку: сначала для А, затем для Б и В. Порядок важен.':numeric?'Запишите номера выбранных ответов подряд.':'Можно вводить химические формулы с телефона.')+'</p></div>';
   }
+  // Keep the complete exam question visible after checking an answer.
+  // Approved task bodies and answer keys remain unchanged.
+  function studentQuestionReview(q,showFeedback=false,given=""){
+    const options=questionChoices(q);
+    if(!showFeedback||!options)return chemDisplay(options&&!showFeedback?options.stem:q.body);
+    const selected=String(given||"").replace(/\D/g,"").split("");
+    const expected=String(q.answer||"").replace(/\D/g,"").split("");
+    return '<div class="student-review-stem">'+chemDisplay(options.stem)+'</div>'+
+      '<div class="student-review-options" role="list">'+options.items.map(item=>{
+        const chosen=selected.includes(item.number),correct=expected.includes(item.number);
+        return '<div class="student-review-option'+(chosen?' picked':'')+(correct?' correct':'')+'" role="listitem">'+
+          '<span class="student-review-number">'+esc(item.number)+')</span>'+
+          '<span class="student-review-text">'+chemDisplay(item.text)+'</span>'+
+          '<span class="student-review-labels">'+
+          (chosen?'<small class="student-review-picked">Твой выбор</small>':'')+
+          (correct?'<small class="student-review-right">Верно</small>':'')+
+          '</span></div>';
+      }).join("")+'</div>';
+  }
   function studentFeedback(q,attempt,i){
     const mark=attempt.marks[i];
     const heading=mark===true?'Верно!':mark===false?'Давай разберём ошибку':'Ответ записан';
     return '<section class="student-feedback '+(mark===true?'right':mark===false?'wrong':'manual')+'"><div class="student-feedback-icon">'+(mark===true?'✓':mark===false?'!':'•')+'</div><div><h3>'+heading+'</h3>'+
       (mark===null?'<p>Это авторский вопрос со свободным ответом. В прототипе он не оценивается автоматически.</p>':'')+
+      '<div class="student-given-answer"><span>Твой ответ</span><strong>'+chemDisplay(attempt.answers[i]||"—")+'</strong></div>'+
       '<div class="student-correct-answer"><span>Правильный ответ</span><strong>'+chemDisplay(q.answer||"Не указан")+'</strong></div>'+
       (q.explanation?'<div class="student-solution"><strong>Разбор по шагам</strong><p>'+chemDisplay(q.explanation)+'</p></div>':'<p>Для этого вопроса отдельный разбор ещё не добавлен.</p>')+
       (q.exam==="14"?button("open-rio-theory","Читать теорию по этому вопросу","btn-subtle"):'')+'</div></section>';
@@ -449,7 +469,7 @@
     const status=published?'Работа завершена':'Работа отправлена учителю';
     const details=published?'<section class="student-final-review"><h2>Разбор твоих ответов</h2>'+questions.map((q,i)=>{
       const mark=attempt.marks[i];
-      return '<details><summary><span>Задание '+(i+1)+'</span><strong>'+(mark===true?'Верно':mark===false?'Есть ошибка':'Проверка учителем')+'</strong></summary><div><p><b>Твой ответ:</b> '+chemDisplay(attempt.answers[i]||'—')+'</p><p><b>Правильный ответ:</b> '+chemDisplay(q.answer||'—')+'</p>'+(q.explanation?'<p>'+chemDisplay(q.explanation)+'</p>':'')+'</div></details>';
+      return '<details><summary><span>Задание '+(i+1)+'</span><strong>'+(mark===true?'Верно':mark===false?'Есть ошибка':'Проверка учителем')+'</strong></summary><div><div class="student-review-original"><strong>Условие и варианты ответа</strong><div>'+studentQuestionReview(q,true,attempt.answers[i]||'')+'</div></div><p><b>Твой ответ:</b> '+chemDisplay(attempt.answers[i]||'—')+'</p><p><b>Правильный ответ:</b> '+chemDisplay(q.answer||'—')+'</p>'+(q.explanation?'<p>'+chemDisplay(q.explanation)+'</p>':'')+'</div></details>';
     }).join('')+'</section>':'';
     return studentIntro(false)+'<section class="student-finish"><div class="student-finish-symbol">'+(published?'✓':'✉')+'</div><span class="student-step-tag">'+assignedMode(assignment.mode)+'</span><h1>'+status+'</h1>'+
       '<p>'+(published?'Каждый маленький шаг ведёт тебя к большой цели. Посмотри, что уже получается, а что стоит повторить.':'Ответы сохранены. Пока преподаватель не опубликует результат, правильные ответы, баллы и разбор недоступны.')+'</p>'+
@@ -476,7 +496,7 @@
       '<div class="student-work-progress" role="progressbar" aria-label="Прогресс выполнения" aria-valuenow="'+(index+1)+'" aria-valuemin="0" aria-valuemax="'+questions.length+'"><span style="width:'+progress+'%"></span></div>'+
       '<h1>'+esc(assignment.title||testName(assignment.testId))+'</h1><p class="student-motto">Каждый маленький шаг ведёт тебя к большой цели.</p>'+
       (assignment.originText?'<p class="student-personal-source">Источник: '+esc(assignment.originText)+'</p>':'')+
-      '<div class="student-task-statement"><span>УСЛОВИЕ</span><div>'+chemDisplay(choices?choices.stem:q.body)+'</div></div>'+
+      '<div class="student-task-statement"><span>УСЛОВИЕ</span><div>'+studentQuestionReview(q,feedback,answer)+'</div></div>'+
       (feedback?studentFeedback(q,attempt,index):studentAnswerInput(q,answer))+
       '<div class="student-work-actions">'+(feedback?button("student-next-question",index===questions.length-1?'Завершить тренировку':'Следующее задание','btn-primary'):
       button("student-submit-answer",assignment.mode==="control"?(index===questions.length-1?'Отправить работу':'Сохранить и продолжить'):'Проверить ответ','btn-primary',submitDisabled))+'</div>'+
