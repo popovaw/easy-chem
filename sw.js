@@ -1,5 +1,5 @@
 /* Public learning files only. Never cache auth, API or student submissions. */
-const CACHE_NAME = 'easy-chem-static-v6';
+const CACHE_NAME = 'easy-chem-static-v7';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/assets/site.css', '/assets/brand-overrides.css', '/assets/hub.css', '/assets/home-progress.js', '/assets/entry-preferences.js',
@@ -49,14 +49,13 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  event.respondWith(caches.match(request).then(cached => {
-    if (cached) return cached;
-    return fetch(request).then(response => {
-      if (response.ok && response.type === 'basic') {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
-      }
-      return response;
-    });
-  }));
+  // Prefer current published assets while online. Offline lessons use the last cached copy.
+  event.respondWith(fetch(request).then(response => {
+    if (response.ok && response.type === 'basic') {
+      const copy = response.clone();
+      caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
+    }
+    return response;
+  }).catch(() => caches.match(request)));
+
 });
