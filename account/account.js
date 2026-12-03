@@ -20,6 +20,7 @@
   }
   function show(id) {
     ['not-configured','auth-view','profile-view','recovery-view'].forEach(key => $(key).hidden = key !== id);
+    const teacher=id==='profile-view'&&profile?.role==='teacher';document.body.classList.toggle('teacher-account',teacher);$('teacher-nav').hidden=!teacher;
   }
   function setTab(next) {
     tab = next;
@@ -111,7 +112,8 @@
     $('profile-exam').value = profile.target_exam || 'oge';
     $('profile-role').value = profile.role || 'student';
     $('student-works-link').hidden=profile.role==='teacher';
-    $('teacher-builder-link').hidden=profile.role!=='teacher';
+    $('teacher-builder-link').hidden=true;
+    $('profile-settings').open=profile.role!=='teacher';
     try { localStorage.setItem('easy-chem-entry-preference-v1',JSON.stringify({role:profile.role,exam:profile.target_exam})); } catch (_) {}
     $('continue-link').href = profile.role === 'teacher' ? '/teacher/?exam='+profile.target_exam :
       profile.target_exam === 'ege' ? '/ege/' : '/oge/?mode=student';
