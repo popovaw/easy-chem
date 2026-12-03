@@ -16,6 +16,12 @@
   let passwordRecovery = false;
   const client = configured ? window.supabase.createClient(config.url, config.publishableKey) : null;
   let user = null, loading = false, ignoreChanges = false;
+  const OWNER_KEY='ec_progress_local_owner';
+  const EPOCH_KEY='ec_progress_owner_epoch';
+  let pageOwner=localStorage.getItem(OWNER_KEY), pageEpoch=localStorage.getItem(EPOCH_KEY), stalePage=false;
+  const pageMatches=()=>!stalePage&&pageOwner===localStorage.getItem(OWNER_KEY)&&pageEpoch===localStorage.getItem(EPOCH_KEY);
+  const accountPage=()=>location.pathname.startsWith('/account/');
+  function invalidatePage(){if(stalePage)return;stalePage=true;syncError('Аккаунт изменился. Обновите страницу перед продолжением.');if(!accountPage())setTimeout(()=>location.reload(),0);}
   const timers = new Map();
   const dirty = new Set();
   const listeners = new Set();
@@ -74,7 +80,7 @@ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join
   const revisions=new Map();
   const pendingKey=(owner,module)=>'ec-sync-pending-v1:'+owner+':'+module;
   const baselineKey=(owner,module)=>'ec-sync-baseline-v1:'+owner+':'+module;
-  function currentOwner(owner){return !!owner&&user?.id===owner&&!passwordRecovery&&localStorage.getItem('ec_progress_local_owner')===owner;}
+  function currentOwner(owner){return !!owner&&user?.id===owner&&!passwordRecovery&&pageMatches()&&localStorage.getItem(OWNER_KEY)===owner;}
   function syncError(message){window.dispatchEvent(new CustomEvent('easychem-sync-error',{detail:String(message)}));}
   function pendingModules(owner){return Object.keys(KEY_BY_MODULE).filter(m=>localStorage.getItem(pendingKey(owner,m))==='1');}
   async function persist(module) {
@@ -142,15 +148,18 @@ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join
   // unrelated local data are not touched, read or uploaded.
   const originalSetItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function(key, value) {
+    if(this===localStorage&&MODULE_BY_KEY[key]&&!ignoreChanges&&!pageMatches()){invalidatePage();return;}
     originalSetItem.call(this, key, value);
     if (this === localStorage && MODULE_BY_KEY[key]) changed(MODULE_BY_KEY[key]);
   };
 
+  window.addEventListener?.('storage',e=>{if((e.key===OWNER_KEY||e.key===EPOCH_KEY)&&!pageMatches())invalidatePage();});
   // Prevent progress from one logged-in account silently appearing in another.
   // Local guest progress (with no owner marker) can still be adopted at signup.
   function bindOwner(nextId) {
-    const oldId = localStorage.getItem('ec_progress_local_owner');
+    const oldId = localStorage.getItem(OWNER_KEY);
     if (oldId === nextId) return;
+    const wasCurrent=pageMatches();
     if (oldId) { for (const timer of timers.values()) clearTimeout(timer); timers.clear(); dirty.clear(); }
     ignoreChanges = true;
     try {
@@ -165,7 +174,9 @@ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join
           if (saved) localStorage.setItem(key,saved);
         }
         localStorage.setItem('ec_progress_local_owner',nextId);
-      } else localStorage.removeItem('ec_progress_local_owner');
+      } else localStorage.removeItem(OWNER_KEY);
+      localStorage.setItem(EPOCH_KEY,crypto.randomUUID());
+      if(accountPage()&&wasCurrent){pageOwner=nextId;pageEpoch=localStorage.getItem(EPOCH_KEY);}else invalidatePage();
     } finally { ignoreChanges = false; }
   }
 
@@ -303,6 +314,7 @@ function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
     const uid=user?.id||null;
     const guard=()=>{if((user?.id||null)!==uid||passwordRecovery||(localStorage.getItem('ec_progress_local_owner')||null)!==uid)throw Error('Account changed');};
     guard();
+    if(!pageMatches())throw Error('Account changed');
     const local=snapshotSeen(exam,extract(exam,localStorage.getItem(KEY_BY_MODULE[exam])));
     const ids=new Set(local.ids),topics=new Set(local.topics);
     const add=values=>{for(const v of values.ids)ids.add(v);for(const v of values.topics)topics.add(v);};
