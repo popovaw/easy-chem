@@ -1,5 +1,5 @@
 /* Public learning files only. Never cache auth, API or student submissions. */
-const CACHE_NAME = 'easy-chem-static-v9';
+const CACHE_NAME = 'easy-chem-static-v10';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/assets/site.css', '/assets/brand-overrides.css', '/assets/hub.css', '/assets/home-progress.js', '/assets/entry-preferences.js',
