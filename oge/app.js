@@ -361,13 +361,15 @@
   function renderStudentCabinet(){
     return currentView==="student_theory"?renderStudentTheoryPage():studentCabinet.render(currentView,studentPageData());
   }
-  function openStudentPractice(kind="daily",onlyId=null){
+  function openStudentPractice(kind="daily",onlyId=null,topic=null,line=null){
     const eligible=approvedBank.filter(q=>Boolean(questionChoices({...q,type:"bank"}))||
       q.answerMode==="ordered"&&/^\d{2,5}$/.test(String(q.answer||"")));
-    const selected=onlyId?eligible.filter(q=>q.id===onlyId):studentCabinet.pickQuestions(eligible,state.studentProgress||{},kind,Date.now(),5);
+    const canonical=t=>String(t||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
+    const pool=topic?eligible.filter(q=>canonical(q.topic)===canonical(topic)&&(!line||String(q.exam)===line)&&!['18','19'].includes(String(q.exam))):eligible;
+    const selected=onlyId?pool.filter(q=>q.id===onlyId):studentCabinet.pickQuestions(pool,state.studentProgress||{},kind,Date.now(),5);
     if(!selected.length){toast("Пока нет вопросов для повторения","Попробуй ежедневную тренировку или вернись позже");return;}
     const titles={daily:"Ежедневная тренировка",mistakes:"Работа над ошибками",repeat:"Интервальное повторение"};
-    const session={id:uid("practice"),title:onlyId?"Повторяем сложное задание":titles[kind]||titles.daily,
+    const session={id:uid("practice"),title:topic?"Закрепление: "+topic:onlyId?"Повторяем сложное задание":titles[kind]||titles.daily,
       mode:"practice",targetType:"student",targetId:"s1",questionOrder:selected.map(q=>"bank:"+q.id),
       originText:"Создано автоматически лично для тебя 💜",isStudentGenerated:true};
     if(!Array.isArray(state.studentPracticeSessions))state.studentPracticeSessions=[];
@@ -1172,4 +1174,8 @@
   $("#menu-toggle").addEventListener("click",()=>document.body.classList.toggle("sidebar-open"));
   $("#mobile-backdrop").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
   render();
+  if(routeParams.get("practice")==="topic"&&routeParams.get("mode")!=="teacher"){
+    const topic=routeParams.get("topic"),line=routeParams.get("line")||null;
+    if(topic&&topic.length<=200){openStudentPractice("daily",null,topic,line);history.replaceState(null,"",location.pathname);}
+  }
 })();
