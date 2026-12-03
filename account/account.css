@@ -3,3 +3,5 @@
 [hidden]{display:none!important}.teacher-account .account-layout{display:block;max-width:1160px;margin:24px auto}.teacher-account .account-intro{display:none}.teacher-account .account-card{padding:clamp(16px,3vw,32px)}.teacher-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}.teacher-account #profile-settings{margin:16px 0}.teacher-account #profile-settings summary{cursor:pointer;font-weight:700}.teacher-account #link-section{scroll-margin-top:20px}.teacher-account #personal-tools,.teacher-account #cloud-tools{background:#faf8ff;border-radius:12px;padding:16px}.teacher-account #continue-link{display:none}
 
 .teacher-account #personal-tools,.teacher-account #cloud-tools{display:none!important}input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;flex:none}.choice{width:auto;max-width:100%}
+
+.student-profile{border:1px solid #ded6eb;border-radius:12px;padding:12px;margin:8px 0}.student-profile summary{cursor:pointer;font-weight:600}.student-profile .link-row{margin-top:12px}
