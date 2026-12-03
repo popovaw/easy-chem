@@ -1,0 +1,17 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const src=fs.readFileSync(path.join(__dirname,'../teacher/reports.js'),'utf8');
+const extract=(start,end)=>src.slice(src.indexOf(start),src.indexOf(end));
+const queueGroups=new Function(extract('function buckets','function meter')+extract('function queueGroups','function renderQueue')+'return queueGroups;')();
+const row=(kind,id,status,auto,manual=false,exam='oge',no='1')=>({kind,submission_id:id,status,auto_status:auto,manually_reviewed:manual,exam_type:exam,task_no:no});
+assert.deepEqual(queueGroups([row('account','a','correct','correct'),row('guest','b','incorrect','incorrect')],[]),[]);
+const result=queueGroups([row('account','mixed','correct','correct'),row('account','mixed','pending','pending',false,'oge','20'),row('guest','mixed','pending','pending'),row('account','ready','correct','pending',true),row('account','published','correct','pending',true),row('guest','done','incorrect','pending',true)],[{work_id:'published'}]);
+assert.equal(result.length,3);
+assert.equal(result[0].items.length,2);
+assert.equal(result[0].written.length,1);
+assert.equal(result[1].written.length,0);
+assert.equal(result[2].ready,true);
+assert.equal(queueGroups([row('account','ege','pending','pending',false,'ege','29')],[])[0].written.length,1);
+assert.equal(queueGroups([row('account','unknown','pending','pending',false,'ege','')],[])[0].written.length,0);
+console.log('Review queue regression checks passed');
