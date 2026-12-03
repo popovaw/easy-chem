@@ -38,7 +38,7 @@
           <div id="signup-fields">
             <label>Как тебя называть?<input id="full-name" name="full_name" autocomplete="name" maxlength="100" placeholder="Например, Саша" required></label>
             <fieldset><legend>Для кого кабинет?</legend><label class="choice"><input type="radio" name="role" value="student" checked> Я ученик</label><label class="choice"><input type="radio" name="role" value="teacher"> Я преподаватель / репетитор</label></fieldset>
-            <fieldset><legend>К какому экзамену готовимся?</legend><label class="choice"><input type="radio" name="exam" value="oge" checked> ОГЭ</label><label class="choice"><input type="radio" name="exam" value="ege"> ЕГЭ</label></fieldset>
+            <fieldset id="signup-exam"><legend>К какому экзамену готовимся?</legend><label class="choice"><input type="radio" name="exam" value="oge" checked> ОГЭ</label><label class="choice"><input type="radio" name="exam" value="ege"> ЕГЭ</label></fieldset>
           </div>
           <label>Электронная почта<input id="email" name="email" type="email" autocomplete="email" required></label>
           <label>Пароль<input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required><small>Не меньше 8 символов. Не сообщай пароль даже преподавателю.</small></label>
@@ -62,7 +62,7 @@
         <p class="small" id="account-email"></p>
         <details id="profile-settings" open><summary>Настройки профиля</summary><form id="profile-form">
           <label>Имя<input name="full_name" id="profile-name" maxlength="100" required></label>
-          <label>Мой экзамен<select id="profile-exam" name="target_exam"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label>
+          <label id="profile-exam-label">Мой экзамен<select id="profile-exam" name="target_exam"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label>
           <label>Моя роль<select id="profile-role" name="role"><option value="student">Ученик</option><option value="teacher">Преподаватель / репетитор</option></select></label>
           <button type="submit" class="button muted">Сохранить профиль</button>
         </form></details>
