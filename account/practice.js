@@ -1,0 +1,34 @@
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),cloud=window.EasyChemCloud,client=cloud?.client,params=new URLSearchParams(location.search);
+const mk=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+const notice=t=>$('notice').textContent=t;
+let generation=0,uid=null,target=null,timer;
+const fmt=n=>Math.round(n)+'%';
+function bar(value){const t=mk('div',undefined,'progress-track'),s=mk('span');s.style.width=Math.max(0,Math.min(100,value))+'%';t.append(s);return t;}
+function clear(){for(const id of ['comparison','weeks','topics','mistakes'])$(id).replaceChildren();$('details').hidden=true;}
+function summarize(weeks){return weeks.reduce((s,w)=>({attempts:s.attempts+Number(w.attempts),correct:s.correct+Number(w.correct)}),{attempts:0,correct:0});}
+async function load(){
+ const n=++generation,me=cloud?.user?.id;if(!me||cloud.passwordRecovery)return;
+ clear();$('workspace').hidden=true;notice('Загружаем историю…');
+ const exam=$('exam').value,days=Number($('period').value);
+ if(target===me)await cloud.flushPractice?.().catch(()=>{});
+ const {data,error}=await client.rpc('ec_practice_report',{p_student:target,p_exam:exam,p_days:days});
+ if(n!==generation||cloud.user?.id!==me)return;
+ if(error){notice('Нет доступа или отчёт недоступен. Проверь настройки доступа.');return;}
+ const weeks=data.weeks||[],topics=data.topics||[],total=summarize(weeks);
+ $('workspace').hidden=false;notice(target===me?'Каждый маленький шаг ведёт тебя к большой цели 💜':'Ученик добровольно поделился этими данными.');
+ $('comparison').append(mk('p',total.attempts?'Решено: '+total.attempts+' · Верно: '+fmt(100*total.correct/total.attempts):'Пока нет новых самостоятельных ответов.'));
+ const full=weeks.filter(w=>{const start=Date.parse(w.week+'T00:00:00Z');const end=start+7*86400000;return end<=Date.now()&&(!days||start>=Date.now()-days*86400000);});
+ if(full.length>=2){const first=full[0],last=full[full.length-1],a=100*Number(first.correct)/Number(first.attempts),b=100*Number(last.correct)/Number(last.attempts);
+ $('comparison').append(mk('p','Первая полная неделя: '+fmt(a)+' ('+first.attempts+' ответов) · Последняя полная неделя: '+fmt(b)+' ('+last.attempts+' ответов).'));if(first.attempts>=5&&last.attempts>=5)$('comparison').append(mk('p','Изменение: '+(b>=a?'+':'')+Math.round(b-a)+' п. п.','small'));else $('comparison').append(mk('p','Пока мало ответов для устойчивого вывода.','small'));}
+ for(const w of weeks){const row=mk('div',undefined,'progress-row'),pct=100*Number(w.correct)/Number(w.attempts);row.append(mk('strong','Неделя с '+w.week),mk('p',fmt(pct)+' верно · '+w.attempts+' ответов','small'),bar(pct));$('weeks').append(row);}
+ for(const t of topics.sort((a,b)=>b.errors/b.attempts-a.errors/a.attempts)){const row=mk('div',undefined,'progress-row'),pct=100*Number(t.errors)/Number(t.attempts);row.append(mk('strong',t.topic+(t.task_no?' · № '+t.task_no:'')),mk('p',t.errors+' ошибок из '+t.attempts+' · '+fmt(pct),'small'),bar(pct),mk('p',t.attempts<5?'Пока мало данных':pct>=40?'Стоит повторить':pct>=20?'Стоит закрепить':'Хороший результат','small'));$('topics').append(row);}
+ if(!topics.length)$('topics').append(mk('p','Темы появятся после первых тренировок.','small'));
+ $('practice-link').href=exam==='ege'?'/ege/':'/oge/?mode=student';$('practice-link').hidden=target!==me;
+ if(data.scope==='all'){$('details').hidden=false;for(const m of data.mistakes||[]){const row=mk('div',undefined,'progress-row');row.append(mk('strong',m.topic+' · '+m.question_id),mk('p','Ответ: '+(m.response||'Не сохранён'),'small'),mk('p',new Date(m.attempted_at).toLocaleDateString('ru-RU'),'small'));$('mistakes').append(row);}if(!data.mistakes?.length)$('mistakes').append(mk('p','Нет ошибок за этот период.','small'));}
+}
+async function init(){const me=cloud?.user?.id;if(!me||cloud.passwordRecovery){uid=null;generation++;clear();$('workspace').hidden=true;$('login').hidden=false;notice('Войди, чтобы увидеть прогресс.');return;}if(uid===me)return;uid=me;target=params.get('student')||me;$('heading').textContent=target===me?'Мой прогресс':'Самостоятельная подготовка ученика';$('login').hidden=true;const p=await cloud.getProfile();if(cloud.user?.id!==me)return;$('exam').value=params.get('exam')==='ege'||(!params.has('exam')&&p?.target_exam==='ege')?'ege':'oge';await load();}
+for(const id of ['exam','period'])$(id).onchange=()=>load().catch(e=>notice(e.message));$('refresh').onclick=()=>load().catch(e=>notice(e.message));
+if(cloud?.configured)cloud.onChange(()=>{clearTimeout(timer);timer=setTimeout(()=>init().catch(e=>{uid=null;notice(e.message);}),0);});else notice('Облачное подключение недоступно.');
+})();
