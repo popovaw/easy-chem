@@ -25,7 +25,7 @@ function start(n,id,saved={}){
  for(const [i,q] of data.questions.entries()){
  const box=mk('div',undefined,'builder-item'),label=mk('label','Задание '+(i+1)+(q.line?' · № '+q.line:'')),field=mk('textarea');
  field.rows=2;field.maxLength=8000;field.placeholder='Введи ответ';field.value=typeof saved[q.id]==='string'?saved[q.id]:'';label.append(field);
- box.append(mk('p',q.body,'builder-body'),label);window.EasyChemAnswerTools?.attach(field,box);if(q.source)box.append(mk('p',q.source,'small'));root.append(box);inputs.push([q.id,field]);field.addEventListener('input',save);
+ const bodyNode=mk('p',q.body,'builder-body');box.append(bodyNode,label);window.EasyChemAnswerTools?.attachStudent(field,box,bodyNode,q);root.append(box);inputs.push([q.id,field]);field.addEventListener('input',save);
  }
  $('entry').hidden=true;$('work').hidden=false;save();
 }
