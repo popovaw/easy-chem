@@ -361,16 +361,16 @@
   function renderStudentCabinet(){
     return currentView==="student_theory"?renderStudentTheoryPage():studentCabinet.render(currentView,studentPageData());
   }
-  function openStudentPractice(kind="daily",onlyId=null,topic=null,line=null){
+  function openStudentPractice(kind="daily",onlyId=null,topic=null,line=null,recommendedIds=null){
     const eligible=approvedBank.filter(q=>Boolean(questionChoices({...q,type:"bank"}))||
       q.answerMode==="ordered"&&/^\d{2,5}$/.test(String(q.answer||"")));
     const canonical=t=>String(t||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
     let pool=topic?eligible.filter(q=>canonical(q.topic)===canonical(topic)&&(!line||String(q.exam)===line)&&!['18','19'].includes(String(q.exam))):eligible;
     if(kind==="new"){const seen=new Set((state.studentActivity||[]).map(a=>a.questionId));pool=pool.filter(q=>!seen.has(q.id)&&!["18","19","20","21","22","23","24"].includes(String(q.exam)));}
-    const selected=onlyId?pool.filter(q=>q.id===onlyId):studentCabinet.pickQuestions(pool,state.studentProgress||{},kind,Date.now(),5);
+    const selected=recommendedIds?recommendedIds.map(id=>pool.find(q=>q.id===id)).filter(Boolean):onlyId?pool.filter(q=>q.id===onlyId):studentCabinet.pickQuestions(pool,state.studentProgress||{},kind,Date.now(),5);
     if(!selected.length){toast(kind==="new"?"Новых заданий в доступной базе пока нет":"Пока нет вопросов для повторения",kind==="new"?"Можно закрепить уже изученное":"Попробуй ежедневную тренировку или вернись позже");return;}
     const titles={daily:"Ежедневная тренировка",mistakes:"Работа над ошибками",repeat:"Интервальное повторение",new:"Пора изучить новое"};
-    const session={id:uid("practice"),title:topic?"Закрепление: "+topic:onlyId?"Повторяем сложное задание":titles[kind]||titles.daily,
+    const session={id:uid("practice"),title:kind==="new"&&topic?"Новые задания: "+topic:topic?"Закрепление: "+topic:onlyId?"Повторяем сложное задание":titles[kind]||titles.daily,
       mode:"practice",targetType:"student",targetId:"s1",questionOrder:selected.map(q=>"bank:"+q.id),
       originText:"Создано автоматически лично для тебя 💜",isStudentGenerated:true};
     if(!Array.isArray(state.studentPracticeSessions))state.studentPracticeSessions=[];
@@ -1174,11 +1174,22 @@
   document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&modalOpen)closeModal()});
   $("#menu-toggle").addEventListener("click",()=>document.body.classList.toggle("sidebar-open"));
   $("#mobile-backdrop").addEventListener("click",()=>document.body.classList.remove("sidebar-open"));
-  render();
   if(routeParams.get("practice")==="new"&&routeParams.get("mode")==="student"){
-    openStudentPractice("new");history.replaceState(null,"",location.pathname);
+    (async()=>{
+      try{
+        const cloud=window.EasyChemCloud, historyData=await cloud.newPracticeHistory("oge");
+        if((cloud.user?.id||null)!==historyData.owner)throw Error("Account changed");
+        state=readState();syncPilotLocalApprovals();render();
+        const pool=approvedBank.filter(q=>!["18","19","20","21","22","23","24"].includes(String(q.exam))&&(Boolean(questionChoices({...q,type:"bank"}))||q.answerMode==="ordered"&&/^\d{2,5}$/.test(String(q.answer||""))));
+        const chosen=cloud.chooseNewPractice(pool,historyData.ids,historyData.topics);
+        if(chosen)openStudentPractice("new",null,chosen.topic,chosen.line,chosen.ids);
+        else toast("Новых заданий в доступной базе пока нет","Можно закрепить изученное");
+        history.replaceState(null,"",location.pathname);
+      }catch(e){location.replace("/account/practice.html?exam=oge&history=unavailable");}
+    })();
   }else if(routeParams.get("practice")==="topic"&&routeParams.get("mode")!=="teacher"){
+    render();
     const topic=routeParams.get("topic"),line=routeParams.get("line")||null;
     if(topic&&topic.length<=200){openStudentPractice("daily",null,topic,line);history.replaceState(null,"",location.pathname);}
-  }
+  }else render();
 })();
