@@ -111,12 +111,13 @@ async function loadAssignments(){
  client.from('ec_work_drafts').select('id,questions').eq('teacher_id',owner)]);
  for(const r of [works,submissions,links,drafts])if(r.error)throw r.error;
  area.replaceChildren();
- if(!works.data?.length)area.append(mk('p','Пока нет назначенных работ.','small'));
+ if(!(works.data||[]).some(w=>(submissions.data||[]).some(s=>s.work_id===w.id)))area.append(mk('p','Пока нет выполненных назначенных работ.','small'));
  for(const w of works.data||[]){
  const result=(submissions.data||[]).find(s=>s.work_id===w.id);
+ if(!result)continue;
  const student=(links.data||[]).find(l=>l.student_id===w.student_id);
  const box=mk('article',undefined,'builder-item');
- box.append(mk('strong',w.title+' · '+(student?.student_name||'Ученик '+w.student_id.slice(0,6))),mk('p',result?'Работа отправлена · ожидает проверки':'Ожидает выполнения','small'));
+ box.append(mk('strong',w.title+' · '+(student?.student_name||'Ученик '+w.student_id.slice(0,6))),mk('p',result?'Работа отправлена · открыть ответы и проверить статус в аналитике':'Ожидает выполнения','small'));
  if(result){
  const details=mk('details');details.append(mk('summary','Посмотреть ответы'));
  const draft=(drafts.data||[]).find(d=>d.id===w.draft_id);
@@ -145,11 +146,13 @@ async function loadGuestWorks(){
  const result=await client.from('ec_guest_submissions').select('student_name,answers,submitted_at').eq('guest_work_id',w.id).order('submitted_at',{ascending:false}).limit(100);
  if(version!==guestRenderVersion||owner!==renderOwner)return;
  if(result.error)throw result.error;
- box.append(mk('p','Получено работ: '+(result.data||[]).length,'small'));
+ if(!(result.data||[]).length)continue;
+ box.replaceChildren(mk('strong',w.title),mk('p','Получено работ: '+result.data.length+' · требуется просмотр','small'));
  const draft=(drafts.data||[]).find(d=>d.id===w.draft_id);
  for(const r of result.data||[]){const detail=mk('details');detail.append(mk('summary',r.student_name+' · '+new Date(r.submitted_at).toLocaleString('ru-RU')));for(const q of w.questions){const part=mk('div',undefined,'builder-item');part.append(mk('p',q.body,'builder-body'),mk('p','Ответ ученика: '+(r.answers[q.id]||'Нет ответа')),mk('p','Ключ: '+(draft?.questions?.[Number(q.id)-1]?.answer||'Нет ключа'),'small'));detail.append(part);}box.append(detail);}
  fragment.append(box);
  }
+ if(!fragment.childNodes.length)fragment.append(mk('p','Пока нет выполненных гостевых работ.','small'));
  if(version===guestRenderVersion&&owner===renderOwner)area.replaceChildren(fragment);
 }
 async function loadDrafts(){
