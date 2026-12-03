@@ -82,6 +82,7 @@
     p.dueAt=now+(correct?INTERVALS[p.box-1]:1)*DAY;p.lastAt=now;p.line=q.exam_task_no;
     state.progress[progressKey(q.id)]=p;
     state.activity.push({id:q.id,line:q.exam_task_no,correct,at:now,studentId:state.studentId});
+    if(state.studentId==='s1' && session && !session.assignmentId)window.EasyChemCloud?.recordPractice?.('ege',q,correct,session.answers[session.index]);
     save();
   }
   function stats(){
