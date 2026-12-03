@@ -172,19 +172,22 @@ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join
   async function restore({replace = false} = {}) {
     if (!client || !user) return {restored:0, skipped:0};
     const owner=user.id;
+    if(!currentOwner(owner))throw Error('Аккаунт изменился. Откройте кабинет заново.');
+    const before=new Map(Object.entries(KEY_BY_MODULE).map(([m,k])=>[m,localStorage.getItem(k)]));
+    const activeAtStart=new Set(Object.keys(KEY_BY_MODULE).filter(m=>syncing.has(owner+':'+m)));
     loading = true; emit();
     try {
       const {data, error} = await client.from('ec_progress_snapshots').select('module,data,updated_at').eq('user_id',owner);
       if (error) throw error;
-      if(user?.id!==owner||passwordRecovery)return {restored:0,skipped:0};
+      if(!currentOwner(owner))throw Error('Аккаунт изменился. Восстановление остановлено.');
       let restored = 0, skipped = 0;
       ignoreChanges = true;
       try {
-        if (replace) { for (const timer of timers.values()) clearTimeout(timer); timers.clear(); dirty.clear(); }
         for (const row of data || []) {
           const key = KEY_BY_MODULE[row.module];
           if (!key) continue;
           const raw = localStorage.getItem(key);
+          if(replace&&(activeAtStart.has(row.module)||syncing.has(owner+':'+row.module)||before.get(row.module)!==raw)){skipped++;continue;}
           const local=extract(row.module,raw);
           const isExam=row.module==='oge'||row.module==='ege';
           if(raw&&!replace){
@@ -195,7 +198,7 @@ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join
           }else{
             if(raw&&replace&&stable(local)!==stable(row.data))localStorage.setItem('ec-sync-before-restore:'+owner+':'+row.module,raw);
             localStorage.setItem(key,merge(row.module,raw,row.data||{}));
-            if(replace)localStorage.removeItem(pendingKey(owner,row.module));
+            if(replace){clearTimeout(timers.get(row.module));timers.delete(row.module);dirty.delete(row.module);localStorage.removeItem(pendingKey(owner,row.module));}
           }
           localStorage.setItem(baselineKey(owner,row.module),row.updated_at);
           restored++;
@@ -324,11 +327,11 @@ function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
   }
 
   async function flushPractice(){
-    const uid=user?.id;if(!uid||!client||passwordRecovery||practiceBusy.has(uid))return;
+    const uid=user?.id;if(!uid||!client||!currentOwner(uid)||practiceBusy.has(uid))return;
     practiceBusy.add(uid);
     try{
       const key=practiceQueue(uid);
-      while(user?.id===uid){
+      while(currentOwner(uid)){
         const pending=safeParse(localStorage.getItem(key))||[];
         if(!pending.length)break;
         const batch=pending.slice(0,100);
@@ -342,7 +345,7 @@ function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
   }
   function recordPractice(exam,q,correct,response){
     const uid=user?.id;
-    if(!uid||passwordRecovery||!['oge','ege'].includes(exam)||typeof correct!=='boolean'||!q?.id)return;
+    if(!uid||!currentOwner(uid)||!['oge','ege'].includes(exam)||typeof correct!=='boolean'||!q?.id)return;
     const event={student_id:uid,exam_type:exam,event_id:crypto.randomUUID(),question_id:String(q.id).slice(0,120),topic:String(q.topic||'Без темы').slice(0,200),task_no:String(q.exam_task_no||q.exam||'').slice(0,30),correct,attempted_at:new Date().toISOString(),response:correct?null:String(response??'').slice(0,8000)};
     try{
       const key=practiceQueue(uid),pending=safeParse(localStorage.getItem(key))||[];
@@ -355,7 +358,7 @@ function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
     onChange(fn){listeners.add(fn); fn({user,configured,loading}); return ()=>listeners.delete(fn);},
     async refresh(){const {data,error}=await client.auth.getSession();if(error)throw error;user=data.session?.user||null;bindOwner(user?.id||null);emit();return user;},
     restore,saveCurrent,getProfile,updateProfile,recordPractice,flushPractice,newPracticeHistory,chooseNewPractice,
-    pendingSync(){return user&&currentOwner(user.id)?pendingModules(user.id):[];},
+    pendingSync(){if(!user||!currentOwner(user.id))return [];const modules=pendingModules(user.id);if((safeParse(localStorage.getItem(practiceQueue(user.id)))||[]).length)modules.push('practice');return modules;},
     async signOut(){if(!client)return;const {error}=await client.auth.signOut();if(error)throw error;passwordRecovery=false;user=null;bindOwner(null);emit();sessionStorage.removeItem('ec-cloud-restored-once');},
     moduleKeys:KEY_BY_MODULE
   };
