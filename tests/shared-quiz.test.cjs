@@ -61,7 +61,7 @@ test("Оригинальные утверждённые банки остают�
     assert.ok(fs.existsSync(path.join(root,file)),file);
   }
   const sw=read("sw.js");
-  assert.match(sw,/easy-chem-static-v9/);
+  assert.match(sw,/easy-chem-static-v10/);
   assert.match(sw,/\/assets\/quiz-ui\.css/);
   assert.match(sw,/\/assets\/quiz-ui\.js/);
 });
