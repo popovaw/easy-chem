@@ -31,7 +31,8 @@
         <span class="section-kicker">КАБИНЕТ ПРЕПОДАВАТЕЛЯ · <span data-exam-name>ОГЭ</span></span>
         <h1 id="teacher-title">Ваше <em>рабочее пространство.</em></h1>
         <p>Одно пространство, чтобы помогать ученикам: подбирать задания, объяснять ошибки и видеть, как растут знания.</p>
-        <p class="hub-status-note">Важное ограничение: пока это демонстрационный режим. Реальные приглашения учеников, синхронизация и доступ с разных устройств ещё не подключены.</p>
+        <p class="hub-status-note">Приглашения и подтверждение заявок находятся в личном аккаунте. Назначения работ и результаты пока демонстрационные.</p>
+        <div class="hub-tool-list"><a class="button button-main" id="teacher-account-link" href="/account/?role=teacher&amp;exam=oge">Мои ученики · войти или зарегистрироваться</a></div>
       </section>
       <section class="hub-section" aria-labelledby="teacher-track-title">
         <div class="hub-section-heading"><div><span class="section-kicker">РАБОЧИЕ ИНСТРУМЕНТЫ</span><h2 id="teacher-track-title">Продолжим работу</h2></div><p>Направление можно поменять в верхней части страницы.</p></div>
@@ -45,16 +46,26 @@
         </div>
       </section>
       <section class="hub-section" aria-labelledby="teacher-link-title">
-        <div class="hub-section-heading"><div><span class="section-kicker">ОДНА СИСТЕМА · ДВЕ СТОРОНЫ</span><h2 id="teacher-link-title">Как будет работать связь?</h2></div></div>
+        <div class="hub-section-heading"><div><span class="section-kicker">ОДНА СИСТЕМА · ДВЕ СТОРОНЫ</span><h2 id="teacher-link-title">Как подключить ученика?</h2></div></div>
         <div class="hub-steps-grid">
-          <div><span>①</span><strong>Преподаватель</strong><p>Создаёт группу или индивидуальный маршрут и назначает проверенные задания.</p></div>
-          <div><span>②</span><strong>Ученик</strong><p>Выбирает тему, решает задания и получает поддержку без сравнения с другими.</p></div>
-          <div><span>③</span><strong>Прогресс</strong><p>После безопасного подключения аккаунтов результаты станут видны связанному преподавателю.</p></div>
+          <div><span>①</span><strong>Преподаватель</strong><p>Входит в личный аккаунт, создаёт код приглашения и передаёт его ученику.</p></div>
+          <div><span>②</span><strong>Ученик</strong><p>Регистрируется, вводит код в разделе «Мой преподаватель» и отправляет заявку.</p></div>
+          <div><span>③</span><strong>Прогресс</strong><p>Преподаватель подтверждает заявку. Самостоятельные тренировки остаются личными; назначаемые работы пока в разработке.</p></div>
         </div>
       </section>
-      <aside class="hub-kind-note"><span aria-hidden="true">♡</span><p>Учитель, репетитор и самостоятельный ученик будут пользоваться одной платформой. Но право видеть чужие результаты появится только после подтверждённого приглашения.</p></aside>
+      <aside class="hub-kind-note"><span aria-hidden="true">♡</span><p>Учитель, репетитор и самостоятельный ученик будут пользоваться одной платформой. Подтверждённая связь сама по себе не открывает доступ к личным самостоятельным тренировкам.</p></aside>
     </main>
     <footer class="hub-footer"><a href="/?choose=1">Изменить первоначальный выбор</a><span>Рабочая версия · Демонстрационные классы и результаты</span></footer>
   </div>
+<script>
+    (() => {
+      const link = document.getElementById('teacher-account-link');
+      const select = document.querySelector('[data-exam-switch]');
+      function sync() { link.href = '/account/?role=teacher&exam=' + (select.value === 'ege' ? 'ege' : 'oge'); }
+      select.addEventListener('change', sync);
+      window.addEventListener('pageshow', sync);
+      window.addEventListener('DOMContentLoaded', sync);
+    })();
+  </script>
 </body>
 </html>
