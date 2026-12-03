@@ -5,6 +5,7 @@ export async function onRequestPost({request,env}) {
  if(env.AI_PILOT_ENABLED!=="yes") return reply({error:"Пилот пока отключён. Требуется проверка лицензии модели."},503);
  if(Number(request.headers.get("Content-Length"))>3000000) return reply({error:"Слишком большой запрос."},413);
  let d;try{const raw=await request.text();if(raw.length>3000000)return reply({error:"Слишком большой запрос."},413);d=JSON.parse(raw);}catch{return reply({error:"Некорректный запрос."},400);}
+ if(d?.acceptLicense===true){try{await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct",{prompt:"agree"});return reply({accepted:true});}catch{return reply({error:"Не удалось подтвердить лицензию модели."},503);}}
  if(!d||d.synthetic!==true||typeof d.task!=="string"||typeof d.criteria!=="string"||!d.task.trim()||!d.criteria.trim()||d.task.length>4000||d.criteria.length>6000||!Number.isInteger(d.max)||d.max<1||d.max>10||typeof d.image!=="string"||! /^[A-Za-z0-9+/]+={0,2}$/.test(d.image))return reply({error:"Некорректные данные пилота."},400);
  let image;try{image=Uint8Array.from(atob(d.image),c=>c.charCodeAt(0));}catch{return reply({error:"Некорректное изображение."},400);}
  if(image.length>2000000||!((image[0]===255&&image[1]===216)||(image[0]===137&&image[1]===80&&image[2]===78&&image[3]===71)))return reply({error:"Только JPEG или PNG до 2 МБ."},400);
