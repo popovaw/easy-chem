@@ -164,7 +164,7 @@ async function init(){
  if(ready&&owner===uid)return;
  const profile=await cloud.getProfile();if(cloud.user?.id!==uid)return;
  if(profile?.role!=='teacher'){owner=null;ready=false;$('workspace').hidden=true;$('login').hidden=false;notice('Сначала настройте профиль преподавателя.');return;}
- owner=uid;ready=true;$('exam').value=profile.target_exam==='ege'?'ege':'oge';lastExam=track();if(hasRecommendation){$('exam').value=recommendation.exam;lastExam=recommendation.exam;}$('workspace').hidden=false;$('login').hidden=true;notice('Конструктор работ');renderSelected();await loadBank();await loadDrafts();await loadAssignments();await loadGuestWorks();
+ owner=uid;ready=true;if(hasRecommendation){$('exam').value=recommendation.exam;lastExam=recommendation.exam;}$('workspace').hidden=false;$('login').hidden=true;notice('Конструктор работ');renderSelected();await loadBank();await loadDrafts();await loadAssignments();await loadGuestWorks();
 }
 if(cloud?.configured)cloud.onChange(()=>{clearTimeout(timer);timer=setTimeout(()=>init().catch(e=>{ready=false;notice(e.message);}),0);});else notice('Облачное подключение недоступно.');
 })();
