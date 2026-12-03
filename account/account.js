@@ -11,6 +11,8 @@
   const validInvite = /^EC-[A-Z0-9]{10}$/.test(inviteCode) ? inviteCode : '';
   document.querySelector(`input[name="exam"][value="${exam}"]`).checked = true;
   document.querySelector(`input[name="role"][value="${role}"]`).checked = true;
+  function syncSignupExam(){ $("signup-exam").hidden=document.querySelector('input[name="role"]:checked').value==="teacher"; }
+  document.querySelectorAll('input[name="role"]').forEach(e=>e.addEventListener("change",syncSignupExam));syncSignupExam();
 
   function message(text, error = false) {
     const el = $('notice');
@@ -110,17 +112,18 @@
     $('account-email').textContent = user.email || '';
     $('profile-name').value = profile.full_name || '';
     $('profile-exam').value = profile.target_exam || 'oge';
-    $('profile-role').value = profile.role || 'student';
+    $('profile-role').value = profile.role || 'student';$('profile-exam-label').hidden=profile.role==='teacher';
     $('student-works-link').hidden=profile.role==='teacher';
     $('teacher-builder-link').hidden=true;
     $('profile-settings').open=profile.role!=='teacher';
     try { localStorage.setItem('easy-chem-entry-preference-v1',JSON.stringify({role:profile.role,exam:profile.target_exam})); } catch (_) {}
-    $('continue-link').href = profile.role === 'teacher' ? '/teacher/?exam='+profile.target_exam :
+    $('continue-link').href = profile.role === 'teacher' ? '/teacher/' :
       profile.target_exam === 'ege' ? '/ege/' : '/oge/?mode=student';
     show('profile-view');
     await renderLinks();
   }
 
+  $('profile-role').addEventListener('change',()=>{$('profile-exam-label').hidden=$('profile-role').value==='teacher';});
   $('profile-form').addEventListener('submit', event => {
     event.preventDefault();
     run(event.submitter,async () => {
@@ -173,7 +176,7 @@
     if (profile.role === 'teacher') {
       const invites=await client.from('ec_teacher_invites').select('code,exam_type,expires_at').order('created_at',{ascending:false}).limit(10);
       if (invites.error) throw invites.error;
-      const inviteExam=examSelect(profile.target_exam);
+      const inviteExam=examSelect('oge');
       const inviteRow=element('div',undefined,'link-row');
       inviteRow.append(inviteExam,actionButton('Создать код для ученика',async () => {
         const bytes=crypto.getRandomValues(new Uint8Array(10));
