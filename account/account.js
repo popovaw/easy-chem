@@ -19,13 +19,14 @@
     el.classList.toggle('error', error);
   }
   function show(id) {
-    ['not-configured','auth-view','profile-view'].forEach(key => $(key).hidden = key !== id);
+    ['not-configured','auth-view','profile-view','recovery-view'].forEach(key => $(key).hidden = key !== id);
   }
   function setTab(next) {
     tab = next;
     document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active',el.dataset.tab === next));
     $('signup-fields').hidden = next === 'signin';
     $('full-name').required = next === 'signup';
+    $('forgot-password').hidden = next !== 'signin';
     $('password').autocomplete = next === 'signin' ? 'current-password' : 'new-password';
     $('submit-auth').textContent = next === 'signin' ? 'Войти' : 'Зарегистрироваться';
     message('');
@@ -40,6 +41,33 @@
     catch (error) { message(error.message || 'Не получилось. Попробуйте позже.', true); }
     finally { busy = false; if (button) button.disabled = false; }
   }
+  $('forgot-password').addEventListener('click',event=>run(event.currentTarget,async()=>{
+    const email=$('email');
+    if(!email.value.trim() || !email.checkValidity()){email.focus();throw new Error('Введите адрес электронной почты, указанный при регистрации.');}
+    const {error}=await client.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:location.origin+'/account/'});
+    if(error)throw new Error('Не удалось отправить запрос. Попробуйте позже.');
+    message('Если аккаунт с такой почтой существует, на неё придёт ссылка для восстановления пароля.');
+  }));
+  $('recovery-form').addEventListener('submit',event=>{
+    event.preventDefault();
+    run(event.submitter,async()=>{
+      if(!cloud.passwordRecovery || !cloud.user)throw new Error('Ссылка восстановления недействительна. Запросите новую.');
+      const password=$('new-password').value;
+      if(password.length<8)throw new Error('Пароль должен содержать не менее 8 символов.');
+      if(password!==$('repeat-password').value)throw new Error('Пароли не совпадают.');
+      const {error}=await client.auth.updateUser({password});
+      if(error)throw error;
+      $('recovery-form').reset();
+      await cloud.signOut();
+      loadedUser=null;profile=null;
+      setTab('signin');show('auth-view');
+      message('Пароль обновлён. Войдите с новым паролем.');
+    });
+  });
+  $('cancel-recovery').addEventListener('click',event=>run(event.currentTarget,async()=>{
+    await cloud.signOut();loadedUser=null;profile=null;
+    $('recovery-form').reset();setTab('signin');show('auth-view');
+  }));
   $('auth-form').addEventListener('submit', event => {
     event.preventDefault();
     run($('submit-auth'), async () => {
@@ -49,7 +77,7 @@
       if (tab === 'signup') {
         const full_name = String(form.get('full_name')||'').trim().slice(0,100);
         if (!full_name) throw new Error('Напишите имя, как к вам обращаться.');
-        const options = {data:{full_name,role:form.get('role'),target_exam:form.get('exam')},
+        const options = {data:{full_name,role:form.get('role'),target_exam:form.get('exam'),invite_code:validInvite||undefined},
           emailRedirectTo:location.origin+'/account/'};
         const {data,error} = await client.auth.signUp({email,password,options});
         if (error) throw error;
@@ -66,6 +94,7 @@
 
   async function loadUser() {
     const user = cloud.user;
+    if (cloud.passwordRecovery && user) {show('recovery-view');return;}
     if (!user) { loadedUser = null; profile = null; show('auth-view');return; }
     if (loadedUser === user.id && profile) { show('profile-view');return; }
     loadedUser = user.id;
@@ -158,7 +187,7 @@
       });
     } else {
       const row=element('div',undefined,'link-row');
-      const input=element('input');input.placeholder='EC-XXXXXXXXXX';input.maxLength=13;input.setAttribute('aria-label','Код приглашения');input.value=validInvite;input.autocomplete='off';input.autocapitalize='characters';
+      const input=element('input');input.placeholder='EC-XXXXXXXXXX';input.maxLength=13;input.setAttribute('aria-label','Код приглашения');input.value=validInvite || (/^EC-[A-Z0-9]{10}$/.test(cloud.user?.user_metadata?.invite_code||'') ? cloud.user.user_metadata.invite_code : '');input.autocomplete='off';input.autocapitalize='characters';
       row.append(input,actionButton('Отправить заявку',async () => {
         const code=input.value.trim().toUpperCase();
         if(!/^EC-[A-Z0-9]{10}$/.test(code))throw new Error('Проверьте код: EC- и 10 букв или цифр.');
@@ -196,9 +225,15 @@
   if (!cloud?.configured) show('not-configured');
   else {
     show('auth-view');setTab('signup');
-    cloud.onChange(({user}) => {
-      if(!user && loadedUser){loadedUser=null;profile=null;show('auth-view');}
-      if(user && loadedUser!==user.id)loadUser().catch(e=>message(e.message,true));
+    let loadTimer;
+    cloud.onChange(()=>{
+      clearTimeout(loadTimer);
+      loadTimer=setTimeout(()=>{
+        const user=cloud.user;
+        if(cloud.passwordRecovery && user){show('recovery-view');return;}
+        if(!user && loadedUser){loadedUser=null;profile=null;show('auth-view');}
+        if(user && !busy && loadedUser!==user.id)loadUser().catch(e=>{loadedUser=null;message(e.message,true);});
+      },0);
     });
   }
 })();
