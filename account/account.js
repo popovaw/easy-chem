@@ -168,13 +168,15 @@
     if (profile.role === 'teacher') {
       const invites=await client.from('ec_teacher_invites').select('code,exam_type,expires_at').order('created_at',{ascending:false}).limit(10);
       if (invites.error) throw invites.error;
-      section.append(actionButton('Создать код для ученика',async () => {
+      const inviteExam=examSelect(profile.target_exam);
+      const inviteRow=element('div',undefined,'link-row');
+      inviteRow.append(inviteExam,actionButton('Создать код для ученика',async () => {
         const bytes=crypto.getRandomValues(new Uint8Array(10));
         const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         const code='EC-'+Array.from(bytes,n=>alphabet[n%alphabet.length]).join('');
-        const {error}=await client.from('ec_teacher_invites').insert({code,teacher_id:cloud.user.id,exam_type:profile.target_exam});
+        const {error}=await client.from('ec_teacher_invites').insert({code,teacher_id:cloud.user.id,exam_type:inviteExam.value});
         if(error)throw error;await renderLinks();message('Код создан. Передайте его ученику лично.');
-      }));
+      }));section.append(inviteRow);
       (invites.data||[]).filter(row=>new Date(row.expires_at)>new Date()).forEach(row=>{
         const div=element('div',undefined,'link-row');
         div.append(element('span',row.code+' · '+(row.exam_type==='ege'?'ЕГЭ':'ОГЭ'),'code'));
@@ -201,6 +203,7 @@
     const links=await client.from('ec_teacher_links').select('teacher_id,student_id,exam_type,teacher_name,student_name,status').eq(profile.role==='teacher'?'teacher_id':'student_id',cloud.user.id).order('requested_at',{ascending:false});
     if(links.error)throw links.error;
     if(!links.data?.length)section.append(element('p','Связанных кабинетов пока нет.','small'));
+    if(profile.role==='teacher')section.append(element('h4','Новые заявки и все связанные ученики'));
     for(const link of links.data||[]) {
       const row=element('div',undefined,'link-row');
       const name=profile.role==='teacher'?link.student_name:link.teacher_name;
@@ -220,6 +223,97 @@
           .eq('teacher_id',link.teacher_id).eq('student_id',link.student_id).eq('exam_type',link.exam_type);
         if(error)throw error;await renderLinks();message('Связь удалена.');
       }));section.append(row);
+    }
+    await renderClasses(section,links.data||[]);
+  }
+  function examSelect(value) {
+    const select=element('select');
+    select.setAttribute('aria-label','Экзамен');
+    for(const [key,label] of [['oge','ОГЭ'],['ege','ЕГЭ']]){
+      const option=element('option',label);option.value=key;select.append(option);
+    }
+    select.value=value==='ege'?'ege':'oge';return select;
+  }
+  const examName=value=>value==='ege'?'ЕГЭ':'ОГЭ';
+  async function renderClasses(section,links) {
+    const uid=cloud.user.id;
+    const teacher=profile.role==='teacher';
+    const classQuery=client.from('ec_classes').select('id,teacher_id,exam_type,name').order('name');
+    const memberQuery=client.from('ec_class_members').select('class_id,teacher_id,student_id,exam_type');
+    const [classes,members]=await Promise.all([
+      teacher?classQuery.eq('teacher_id',uid):classQuery,
+      teacher?memberQuery.eq('teacher_id',uid):memberQuery.eq('student_id',uid)
+    ]);
+    if(classes.error)throw classes.error;if(members.error)throw members.error;
+    const groups=classes.data||[], entries=members.data||[];
+    const confirmed=links.filter(l=>l.status==='accepted');
+    const panel=element('div',undefined,'section');
+    panel.append(element('h3',teacher?'Мои классы':'Мои учебные группы'));
+    section.append(panel);
+    if(teacher){
+      const name=element('input');name.placeholder='Например, 9А или группа ЕГЭ';name.maxLength=100;name.setAttribute('aria-label','Название класса');
+      const track=examSelect(profile.target_exam);
+      const row=element('div',undefined,'link-row');
+      row.append(name,track,actionButton('Создать класс',async()=>{
+        const value=name.value.trim();if(!value)throw new Error('Введите название класса.');
+        const {error}=await client.from('ec_classes').insert({teacher_id:uid,exam_type:track.value,name:value});
+        if(error)throw error;await renderLinks();message('Класс создан.');
+      }));
+      panel.append(row);
+    }
+    if(!groups.length)panel.append(element('p',teacher?'Классов пока нет. Для индивидуальных занятий создавать класс не нужно.':'Вы пока не состоите в учебной группе.','small'));
+    for(const group of groups){
+      const own=entries.filter(m=>m.class_id===group.id);
+      const block=element('div',undefined,'section');
+      block.append(element('h4',group.name+' · '+examName(group.exam_type)));
+      if(teacher){
+        block.append(element('p','Учеников: '+own.length,'small'));
+        for(const m of own){
+          const link=confirmed.find(l=>l.student_id===m.student_id&&l.exam_type===group.exam_type);
+          const row=element('div',undefined,'link-row');row.append(element('span',link?.student_name||'Ученик'));
+          row.append(actionButton('Убрать из класса',async()=>{
+            if(!confirm('Убрать ученика из класса? Связь с преподавателем сохранится.'))return;
+            const {error}=await client.from('ec_class_members').delete().eq('class_id',group.id).eq('student_id',m.student_id).eq('teacher_id',uid);
+            if(error)throw error;await renderLinks();message('Ученик исключён из класса.');
+          }));block.append(row);
+        }
+        const available=confirmed.filter(l=>l.exam_type===group.exam_type&&!own.some(m=>m.student_id===l.student_id));
+        if(available.length){
+          const picker=element('select');picker.setAttribute('aria-label','Ученик для добавления');
+          for(const l of available){const opt=element('option',l.student_name||'Ученик');opt.value=l.student_id;picker.append(opt);}
+          const add=element('div',undefined,'link-row');add.append(picker,actionButton('Добавить в класс',async()=>{
+            const {error}=await client.from('ec_class_members').insert({class_id:group.id,teacher_id:uid,student_id:picker.value,exam_type:group.exam_type});
+            if(error)throw error;await renderLinks();message('Ученик добавлен.');
+          }));block.append(add);
+        }else block.append(element('p','Нет других подтверждённых учеников этого направления.','small'));
+        const actions=element('div',undefined,'link-row');
+        actions.append(actionButton('Переименовать',async()=>{
+          const value=prompt('Новое название класса',group.name);if(value===null)return;
+          const name=value.trim();if(!name||name.length>100)throw new Error('Название должно содержать от 1 до 100 символов.');
+          const {data,error}=await client.from('ec_classes').update({name}).eq('id',group.id).eq('teacher_id',uid).select('id');
+          if(error)throw error;if(!data?.length)throw new Error('Класс не найден.');
+          await renderLinks();message('Название изменено.');
+        }),actionButton('Удалить класс',async()=>{
+          if(!confirm('Удалить класс? Связи с учениками сохранятся.'))return;
+          const {error}=await client.from('ec_classes').delete().eq('id',group.id).eq('teacher_id',uid);
+          if(error)throw error;await renderLinks();message('Класс удалён.');
+        }));block.append(actions);
+      }else{
+        const link=confirmed.find(l=>l.teacher_id===group.teacher_id&&l.exam_type===group.exam_type);
+        block.append(element('p','Преподаватель: '+(link?.teacher_name||'Преподаватель'),'small'));
+        block.append(actionButton('Покинуть группу',async()=>{
+          if(!confirm('Покинуть группу? Связь с преподавателем сохранится.'))return;
+          const {error}=await client.from('ec_class_members').delete().eq('class_id',group.id).eq('student_id',uid);
+          if(error)throw error;await renderLinks();message('Вы покинули группу.');
+        }));
+      }
+      panel.append(block);
+    }
+    if(teacher){
+      const individual=confirmed.filter(l=>!entries.some(m=>m.student_id===l.student_id&&m.exam_type===l.exam_type));
+      panel.append(element('h3','Индивидуальные ученики'));
+      if(!individual.length)panel.append(element('p','Пока нет учеников вне классов.','small'));
+      for(const l of individual)panel.append(element('p',(l.student_name||'Ученик')+' · '+examName(l.exam_type),'small'));
     }
   }
   if (!cloud?.configured) show('not-configured');
