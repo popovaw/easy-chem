@@ -161,7 +161,7 @@
   async function renderLinks() {
     const section = $('link-section');
     section.replaceChildren();
-    section.append(element('h3',profile.role === 'teacher'?'Мои ученики':'Мой преподаватель'));
+    section.append(element('h3',profile.role === 'teacher'?'Мои ученики':'Мои преподаватели и репетиторы'));
     const help = element('p',profile.role === 'teacher'
       ? 'Пригласите ученика по коду и подтвердите его заявку. Только после вашего решения кабинеты будут связаны. Реальные назначения пока в разработке.'
       : 'Введите код своего учителя или репетитора. Преподаватель подтвердит заявку. Самостоятельные тренировки остаются личными.','small');
@@ -206,11 +206,37 @@
     if(links.error)throw links.error;
     if(!links.data?.length)section.append(element('p','Связанных кабинетов пока нет.','small'));
     if(profile.role==='teacher')section.append(element('h4','Новые заявки и все связанные ученики'));
+    const consent=await client.from('ec_practice_sharing').select('teacher_id,student_id,exam_type,scope').eq(profile.role==='teacher'?'teacher_id':'student_id',cloud.user.id);
+    if(consent.error)throw consent.error;
     for(const link of links.data||[]) {
       const row=element('div',undefined,'link-row');
       const name=profile.role==='teacher'?link.student_name:link.teacher_name;
       row.append(element('span',(name||'Участник')+' · '+(link.exam_type==='ege'?'ЕГЭ':'ОГЭ')+
         ' · '+(link.status==='accepted'?'Подтверждено':'Ожидает подтверждения')));
+      if(link.status==='accepted'){
+        const grant=(consent.data||[]).find(c=>c.teacher_id===link.teacher_id&&c.student_id===link.student_id&&c.exam_type===link.exam_type);
+        if(profile.role==='student'){
+          const label=element('label','Самостоятельные тренировки:');
+          const select=element('select');
+          for(const [value,title] of [['none','Оставить личными'],['summary','Делиться статистикой'],['all','Делиться статистикой и ошибками']]){
+            const option=element('option',title);option.value=value;select.append(option);
+          }
+          select.value=grant?.scope||'none';label.append(select);row.append(label);
+          row.append(actionButton('Сохранить доступ',async()=>{
+            const keys={teacher_id:link.teacher_id,student_id:cloud.user.id,exam_type:link.exam_type};
+            if(select.value==='none'){
+              const {error}=await client.from('ec_practice_sharing').delete().match(keys);if(error)throw error;
+            }else{
+              if(!confirm('Разрешить этому преподавателю видеть выбранные данные самостоятельной подготовки '+examName(link.exam_type)+'? Доступ можно отозвать.'))return;
+              const {error}=await client.from('ec_practice_sharing').upsert({...keys,scope:select.value,updated_at:new Date().toISOString()},{onConflict:'teacher_id,student_id,exam_type'});if(error)throw error;
+            }
+            await renderLinks();message('Настройки доступа сохранены.');
+          }));
+        }else if(grant){
+          const a=element('a','Самостоятельные тренировки ученика','button muted');
+          a.href='/account/practice.html?student='+encodeURIComponent(link.student_id)+'&exam='+link.exam_type;row.append(a);
+        }else row.append(element('p','Самостоятельные тренировки остаются личными.','small'));
+      }
       if(profile.role==='teacher'&&link.status==='pending'){
         row.append(actionButton('Подтвердить ученика',async()=>{
           const {data,error}=await client.from('ec_teacher_links')
