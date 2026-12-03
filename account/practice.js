@@ -45,7 +45,8 @@ async function renderTrajectory(me,exam,days,data,n){
    }
    if(items.length>3)section.append(mk('p','Ещё '+(items.length-3)+' тем в общей статистике ниже.','small'));
   }
-  section.append(mk('h3','Пора изучить новое'),mk('p','Попробуй до пяти заданий, которые ещё не встречались в прогрессе на этом устройстве.','small'));
+  if(params.get('history')==='unavailable')section.append(mk('p','Не удалось сверить историю. Попробуй ещё раз после восстановления подключения. Обычные тренировки доступны отдельно.','small'));
+  section.append(mk('h3','Пора изучить новое'),mk('p','До пяти новых заданий по одной теме. При входе в аккаунт учитываем и сохранённую облачную историю.','small'));
   const link=mk('a','Начать новые задания','button muted');link.href='/'+exam+'/?mode=student&practice=new';section.append(link);
   section.append(mk('p','Для предварительной рекомендации о результате нужно не менее пяти ответов за 30 дней. Повторные ответы тоже учитываются; это ориентир, а не подтверждение освоения.','small'));
  }catch(e){if(n===generation&&cloud.user?.id===me)status.textContent='Траектория пока недоступна. Остальная статистика не изменится.';}
