@@ -709,7 +709,15 @@
       eligible=bank.filter(q=>!String(q.original_status).includes("Вероятна потеря схемы/таблицы") &&
         !["Предварительное решение","Из предыдущей базы; перепроверить"].includes(q.source_status));
       questionById=new Map(bank.map(q=>[q.id,q]));
-      render();
+      const params=new URLSearchParams(location.search),topic=params.get('topic'),line=params.get('line');
+      if(params.get('practice')==='topic'&&params.get('mode')==='student'&&topic&&topic.length<=200){
+        const canonical=t=>String(t||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
+        const pool=eligible.filter(q=>canonical(q.topic)===canonical(topic)&&(!line||String(q.exam_task_no)===line)&&Number(q.exam_task_no)<29);
+        state.studentId='s1';setRole('student');
+        pool.sort((a,b)=>{const x=ownProgress(a.id),y=ownProgress(b.id);const score=p=>p?.dueAt<=Date.now()?0:p?2:1;return score(x)-score(y)||(x?.lastAt||0)-(y?.lastAt||0)||a.id.localeCompare(b.id);});
+        startQuiz('practice',pool.slice(0,5).map(q=>q.id),'Закрепление: '+topic);
+        history.replaceState(null,'',location.pathname);
+      }else render();
     })
     .catch(error=>{
       el("#app-content").innerHTML='<section class="eg-card"><h2>Не удалось загрузить каталог ЕГЭ</h2><p>Проверьте доступность файлов базы и обновите страницу.</p><code>'+h(error.message)+'</code></section>';
