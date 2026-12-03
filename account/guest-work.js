@@ -29,9 +29,9 @@ function start(n,id,saved={}){
  }
  $('entry').hidden=true;$('work').hidden=false;save();
 }
-function collect(){return Object.fromEntries(inputs.map(([id,field])=>[id,field.value.trim()]));}
+function collect(submit=false){return Object.fromEntries(inputs.map(([id,field])=>[id,submit?(window.EasyChemAnswerTools?.submissionValue?.(field)??field.value.trim()):field.value.trim()]));}
 function save(){store({attempt,name,answers:collect(),sent:false});}
 $('start').onsubmit=e=>{e.preventDefault();const n=$('name').value.trim();if(!n){notice('Напиши своё имя.');return;}start(n,crypto.randomUUID());};
-$('answers').onsubmit=async e=>{e.preventDefault();if(busy||!attempt)return;if(inputs.some(([,f])=>!f.value.trim())&&!confirm('Есть задания без ответа. Всё равно отправить?'))return;busy=true;$('send').disabled=true;save();try{const {data:ok,error}=await client.rpc('ec_guest_submit',{p_token:token,p_attempt:attempt,p_name:name,p_answers:collect()});if(error||ok!==true)throw error||Error('Не удалось отправить работу');store({sent:true});done();}catch(e){notice(e.message||'Не удалось отправить работу. Попробуй ещё раз.');}finally{busy=false;$('send').disabled=false;}};
+$('answers').onsubmit=async e=>{e.preventDefault();if(busy||!attempt)return;if(inputs.some(([,f])=>!(window.EasyChemAnswerTools?.submissionValue?.(f)??f.value.trim()))&&!confirm('Есть задания без ответа. Всё равно отправить?'))return;busy=true;$('send').disabled=true;save();try{const {data:ok,error}=await client.rpc('ec_guest_submit',{p_token:token,p_attempt:attempt,p_name:name,p_answers:collect(true)});if(error||ok!==true)throw error||Error('Не удалось отправить работу');store({sent:true});done();}catch(e){notice(e.message||'Не удалось отправить работу. Попробуй ещё раз.');}finally{busy=false;$('send').disabled=false;}};
 init().catch(e=>notice(e.message||'Не удалось открыть работу.'));
 })();
