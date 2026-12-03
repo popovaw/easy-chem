@@ -206,6 +206,7 @@
     let pool=eligible;
     if(onlyId)pool=pool.filter(q=>q.id===onlyId);
     else if(line)pool=pool.filter(q=>Number(q.exam_task_no)===Number(line));
+    if(mode==="new"){const seen=new Set(ownActivity().map(a=>a.id));pool=pool.filter(q=>canAutoGrade(q)&&!ownProgress(q.id)&&!seen.has(q.id));}
     if(mode==="repeat")pool=pool.filter(q=>ownProgress(q.id)?.dueAt<=Date.now());
     if(mode==="mistakes")pool=pool.filter(q=>ownProgress(q.id)&&!ownProgress(q.id).lastCorrect);
     pool=pool.slice().sort((a,b)=>{
@@ -710,7 +711,12 @@
         !["Предварительное решение","Из предыдущей базы; перепроверить"].includes(q.source_status));
       questionById=new Map(bank.map(q=>[q.id,q]));
       const params=new URLSearchParams(location.search),topic=params.get('topic'),line=params.get('line');
-      if(params.get('practice')==='topic'&&params.get('mode')==='student'&&topic&&topic.length<=200){
+      if(params.get('practice')==='new'&&params.get('mode')==='student'){
+        state.studentId='s1';setRole('student');
+        const ids=pickQuestions('new',null,5);
+        if(ids.length)startQuiz('practice',ids,'Пора изучить новое');else toast('Новых заданий в доступной базе пока нет. Можно закрепить изученное.');
+        history.replaceState(null,'',location.pathname);
+      }else if(params.get('practice')==='topic'&&params.get('mode')==='student'&&topic&&topic.length<=200){
         const canonical=t=>String(t||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
         const pool=eligible.filter(q=>canonical(q.topic)===canonical(topic)&&(!line||String(q.exam_task_no)===line)&&Number(q.exam_task_no)<29);
         state.studentId='s1';setRole('student');
