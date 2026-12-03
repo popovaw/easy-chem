@@ -97,7 +97,7 @@ function attachSequence(field,box,parsed){
  const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить порядок';reset.onclick=()=>{selected.length=0;update();};box.append(group,status,reset);render();
 }
 function attachStudent(field,box,bodyNode,q){
- const sequence=parseSequence(q.body);if(sequence&&q.answerMode==='ordered'){attachSequence(field,box,sequence);return;}
+ const sequence=parseSequence(q.body);if(sequence&&q.answerMode!=='manual'){attachSequence(field,box,sequence);return;}
  const matching=parseMatching(q.body);if(matching&&q.answerMode!=='manual'){attachMatching(field,box,matching);return;}
  const parsed=parseChoices(q.body);
  if(!parsed||q.answerMode==='manual'||q.answerMode==='ordered'){
