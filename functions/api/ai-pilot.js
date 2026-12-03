@@ -14,3 +14,4 @@ export async function onRequestPost({request,env}) {
  return reply({score:Number.isInteger(parsed?.score)&&parsed.score>=0&&parsed.score<=d.max?parsed.score:null,transcription:String(parsed?.transcription??"").slice(0,5000),explanation:String(parsed?.explanation??"").slice(0,5000)});
  }catch{return reply({error:"ИИ недоступен: возможен лимит или ошибка модели. Используйте ручную проверку."},503);}
 }
+export function onRequestGet(){return new Response("Easy-Chem AI pilot endpoint OK",{headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});}
