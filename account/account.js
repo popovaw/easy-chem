@@ -110,6 +110,8 @@
     $('profile-name').value = profile.full_name || '';
     $('profile-exam').value = profile.target_exam || 'oge';
     $('profile-role').value = profile.role || 'student';
+    $('student-works-link').hidden=profile.role==='teacher';
+    $('teacher-builder-link').hidden=profile.role!=='teacher';
     try { localStorage.setItem('easy-chem-entry-preference-v1',JSON.stringify({role:profile.role,exam:profile.target_exam})); } catch (_) {}
     $('continue-link').href = profile.role === 'teacher' ? '/teacher/?exam='+profile.target_exam :
       profile.target_exam === 'ege' ? '/ege/' : '/oge/?mode=student';
