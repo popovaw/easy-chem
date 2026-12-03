@@ -146,8 +146,10 @@ async function loadGuestWorks(){
  const result=await client.from('ec_guest_submissions').select('student_name,answers,submitted_at').eq('guest_work_id',w.id).order('submitted_at',{ascending:false}).limit(100);
  if(version!==guestRenderVersion||owner!==renderOwner)return;
  if(result.error)throw result.error;
- if(!(result.data||[]).length)continue;
- box.replaceChildren(mk('strong',w.title),mk('p','Получено работ: '+result.data.length+' · требуется просмотр','small'));
+ const managing=new URLSearchParams(location.search).get('view')==='links';
+ if(!managing&&!(result.data||[]).length)continue;
+ if(!managing)box.replaceChildren(mk('strong',w.title),mk('p','Получено работ: '+result.data.length+' · требуется просмотр','small'));
+ else box.append(mk('p','Получено работ: '+(result.data||[]).length,'small'));
  const draft=(drafts.data||[]).find(d=>d.id===w.draft_id);
  for(const r of result.data||[]){const detail=mk('details');detail.append(mk('summary',r.student_name+' · '+new Date(r.submitted_at).toLocaleString('ru-RU')));for(const q of w.questions){const part=mk('div',undefined,'builder-item');part.append(mk('p',q.body,'builder-body'),mk('p','Ответ ученика: '+(r.answers[q.id]||'Нет ответа')),mk('p','Ключ: '+(draft?.questions?.[Number(q.id)-1]?.answer||'Нет ключа'),'small'));detail.append(part);}box.append(detail);}
  fragment.append(box);
