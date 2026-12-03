@@ -20,7 +20,7 @@
   }
   function route(value) {
     return value.role === 'teacher'
-      ? '/teacher/?exam=' + value.exam
+      ? '/teacher/'
       : value.exam === 'ege' ? '/ege/' : '/oge/?mode=student';
   }
   const saved = read();
