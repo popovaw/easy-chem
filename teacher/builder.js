@@ -1,0 +1,62 @@
+(() => {
+'use strict';
+const $=id=>document.getElementById(id), cloud=window.EasyChemCloud, client=cloud?.client;
+let bank=[],selected=[],page=0,owner=null,ready=false,loading=false,revision=0;
+const mk=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
+const notice=(msg)=>{$('notice').textContent=msg;};
+function button(label,fn){const b=mk('button',label,'button muted');b.type='button';b.addEventListener('click',fn);return b;}
+function ensureOwner(){if(!owner||cloud.user?.id!==owner||cloud.passwordRecovery)throw Error('Войдите в аккаунт преподавателя.');}
+async function run(fn){try{ensureOwner();await fn();}catch(e){notice(e.message||'Не удалось выполнить действие.');}}
+const track=()=> $('exam').value;
+const normalizeOge=q=>({id:String(q.id),code:String(q.code||q.id),line:String(q.exam),topic:q.topic||'',body:q.body,answer:String(q.answer??''),answerMode:q.answerMode||'source',explanation:q.explanation||'',source:q.provenance||'Банк ОГЭ',exam:'oge'});
+const normalizeEge=q=>({id:String(q.id),code:String(q.id),line:String(q.exam_task_no),topic:q.topic||'',body:q.question,answer:String(q.answer??''),answerMode:'source',explanation:q.explanation||'',source:'ФИПИ · '+(q.source_status||'пилот'),originalStatus:q.original_status||'',exam:'ege'});
+async function loadBank(){
+ const n=++revision,exam=track();$('bank-list').replaceChildren();$('bank-info').textContent='Загружаем банк…';
+ try{
+ let rows;
+ if(exam==='oge'){rows=[...(window.OGE_APPROVED_BANK||[]),...(window.OGE_FIPI_APPROVED_BANK||[])].map(normalizeOge);}
+ else {const r=await fetch('/ege/questions.json');if(!r.ok)throw Error('Каталог ЕГЭ недоступен');const data=await r.json();if(!Array.isArray(data.questions))throw Error('Неверный формат каталога');
+ rows=data.questions.filter(q=>!String(q.original_status).includes('Вероятна потеря схемы/таблицы')&&!['Предварительное решение','Из предыдущей базы; перепроверить'].includes(q.source_status)).map(normalizeEge);}
+ if(n!==revision)return;
+ bank=[...new Map(rows.filter(q=>typeof q.body==='string'&&q.body.trim()&&q.answer.trim()).map(q=>[q.id,q])).values()];
+ $('line').replaceChildren(new Option('Все номера',''));for(const line of [...new Set(bank.map(q=>q.line))].sort((a,b)=>Number(a)-Number(b)))$('line').add(new Option('№ '+line,line));
+ $('bank-info').textContent=bank.length+' заданий. '+(exam==='ege'?'Пилотный каталог: сверяйте условия, схемы и ключи перед назначением.':'Утверждённые задания текущей сборки ОГЭ.');
+ page=0;renderBank();
+ }catch(e){if(n===revision){bank=[];$('bank-info').textContent=e.message;renderBank();}}
+}
+function questionCard(q,action){const box=mk('article',undefined,'builder-item');box.append(mk('strong',(q.line?'№ '+q.line+' · ':'')+q.code+' · '+q.topic),mk('p',q.body,'builder-body'),mk('p','Ответ: '+q.answer+' · '+q.source,'small'));if(q.originalStatus)box.append(mk('p',q.originalStatus,'small'));box.append(action);return box;}
+function renderBank(){
+ const search=$('search').value.trim().toLowerCase(),line=$('line').value;
+ const rows=bank.filter(q=>(!line||q.line===line)&&(!search||[q.code,q.topic,q.body].join(' ').toLowerCase().includes(search)));
+ const pages=Math.max(1,Math.ceil(rows.length/10));page=Math.min(page,pages-1);
+ $('bank-list').replaceChildren();for(const q of rows.slice(page*10,page*10+10)){const added=selected.some(s=>s.id===q.id&&s.exam===q.exam);const b=button(added?'Добавлено':'Добавить',()=>{if(selected.length>=100){notice('Не более 100 заданий в работе.');return;}selected.push(q);renderSelected();renderBank();});b.disabled=added;$('bank-list').append(questionCard(q,b));}
+ if(!rows.length)$('bank-list').append(mk('p','Задания не найдены.','small'));
+ $('page').textContent=(page+1)+' / '+pages;$('prev').disabled=page===0;$('next').disabled=page+1>=pages;
+}
+function renderSelected(){
+ $('selected-title').textContent='4. Выбранные задания ('+selected.length+')';$('selected').replaceChildren();
+ selected.forEach((q,i)=>{$('selected').append(questionCard(q,button('Убрать',()=>{selected.splice(i,1);renderSelected();renderBank();})));});$('save').disabled=!selected.length;
+}
+function clearBuilder(){selected=[];renderSelected();renderBank();}
+let lastExam=$('exam').value;
+$('exam').addEventListener('change',()=>{if(selected.length&&!confirm('При смене экзамена выбранные задания будут очищены. Продолжить?')){$('exam').value=lastExam;return;}lastExam=track();selected=[];bank=[];renderSelected();loadBank();});
+$('line').addEventListener('change',()=>{page=0;renderBank();});$('search').addEventListener('input',()=>{page=0;renderBank();});
+$('prev').onclick=()=>{page--;renderBank();};$('next').onclick=()=>{page++;renderBank();};
+$('add-own').onclick=()=>run(async()=>{const body=$('own-body').value.trim(),answer=$('own-key').value.trim();if(!body||!answer)throw Error('Заполните условие и ответ или критерии.');if(selected.length>=100)throw Error('Не более 100 заданий.');selected.push({id:crypto.randomUUID(),code:'Авторское',line:'',topic:'Своё задание',body,answer,answerMode:'manual',source:'Авторское задание преподавателя',exam:track()});$('own-body').value='';$('own-key').value='';renderSelected();});
+$('save').onclick=()=>run(async()=>{const title=$('title').value.trim();if(!title||!selected.length)throw Error('Укажите название и добавьте задания.');if(loading)return;loading=true;$('save').disabled=true;try{const {error}=await client.from('ec_work_drafts').insert({teacher_id:owner,exam_type:track(),title,mode:$('mode').value,questions:selected,shuffle_questions:$('shuffle').checked,shuffle_options:false});if(error)throw error;notice('Черновик сохранён. Ученикам он пока не отправлен.');$('title').value='';clearBuilder();await loadDrafts();}finally{loading=false;$('save').disabled=!selected.length;}});
+async function loadDrafts(){
+ ensureOwner();const {data,error}=await client.from('ec_work_drafts').select('id,title,exam_type,mode,questions,shuffle_questions,created_at').eq('teacher_id',owner).order('created_at',{ascending:false}).limit(100);if(error)throw error;$('drafts').replaceChildren();
+ for(const d of data||[]){const box=mk('div',undefined,'builder-item');box.append(mk('strong',d.title),mk('p',d.exam_type.toUpperCase()+' · '+d.questions.length+' заданий · '+(d.mode==='control'?'Контрольная':'Тренировка'),'small'));const actions=mk('div',undefined,'builder-actions');actions.append(button('Открыть копию',()=>run(async()=>{if(selected.length&&!confirm('Заменить несохранённую подборку?'))return;$('exam').value=d.exam_type;lastExam=d.exam_type;$('title').value=d.title;$('mode').value=d.mode;$('shuffle').checked=d.shuffle_questions;selected=d.questions.slice();renderSelected();await loadBank();notice('Открыта копия. Сохранение создаст новый черновик.');})),button('Удалить черновик',()=>run(async()=>{if(!confirm('Удалить этот черновик?'))return;const {error}=await client.from('ec_work_drafts').delete().eq('id',d.id).eq('teacher_id',owner);if(error)throw error;await loadDrafts();notice('Черновик удалён.');})));box.append(actions);$('drafts').append(box);}
+ if(!data?.length)$('drafts').append(mk('p','Пока нет сохранённых работ.','small'));
+}
+let timer;
+async function init(){
+ const uid=cloud?.user?.id;
+ if(!uid||cloud.passwordRecovery){owner=null;ready=false;selected=[];bank=[];$('workspace').hidden=true;$('login').hidden=false;notice('Для создания работ нужен аккаунт преподавателя.');return;}
+ if(ready&&owner===uid)return;
+ const profile=await cloud.getProfile();if(cloud.user?.id!==uid)return;
+ if(profile?.role!=='teacher'){owner=null;ready=false;$('workspace').hidden=true;$('login').hidden=false;notice('Сначала настройте профиль преподавателя.');return;}
+ owner=uid;ready=true;$('workspace').hidden=false;$('login').hidden=true;notice('Конструктор работ');renderSelected();await loadBank();await loadDrafts();
+}
+if(cloud?.configured)cloud.onChange(()=>{clearTimeout(timer);timer=setTimeout(()=>init().catch(e=>{ready=false;notice(e.message);}),0);});else notice('Облачное подключение недоступно.');
+})();
