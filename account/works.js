@@ -27,7 +27,7 @@ const draftKey=(owner,id)=>'ec-work-draft-v1:'+owner+':'+id;
 function readDraft(owner,w){try{return draftAnswers(w.questions,JSON.parse(sessionStorage.getItem(draftKey(owner,w.id))||'null'));}catch(_){return draftAnswers(w.questions,null);}}
 function storeDraft(owner,w,inputs){try{sessionStorage.setItem(draftKey(owner,w.id),JSON.stringify(draftAnswers(w.questions,Object.fromEntries(inputs.map(([id,f])=>[id,f.value])))));return true;}catch(_){return false;}}
 function removeDraft(owner,id){try{sessionStorage.removeItem(draftKey(owner,id));}catch(_){}}
-function clearView(){active=null;works=[];results=[];teachers=[];$('work').hidden=true;$('work').replaceChildren();$('list').hidden=true;$('list').replaceChildren();}
+function clearView(){window.EasyChemWrittenFiles?.resetPreviews();active=null;works=[];results=[];teachers=[];$('work').hidden=true;$('work').replaceChildren();$('list').hidden=true;$('list').replaceChildren();}
 
 async function load(){
  if(!valid())return;const n=++generation;const owner=uid;
@@ -36,6 +36,7 @@ async function load(){
  works=a.data||[];results=b.data||[];teachers=c.data||[];renderList();
 }
 function renderList(){
+ window.EasyChemWrittenFiles?.resetPreviews();
  active=null;$('work').hidden=true;$('work').replaceChildren();const list=$('list');list.hidden=false;list.replaceChildren();
  list.append(btn('Обновить',()=>load().catch(e=>notice(e.message))));
  if(!works.length)list.append(mk('p','Пока нет назначенных работ. Когда преподаватель отправит задание, оно появится здесь.'));
@@ -47,9 +48,28 @@ async function open(w,done){
  if(!valid())return;const draftOwner=uid;active=w.id;$('list').hidden=true;const root=$('work');root.hidden=false;root.replaceChildren();
  root.append(mk('h2',w.title),mk('p',done?'Работа отправлена. Здесь твои ответы.':(w.mode==='control'?'Тестовые результаты появятся после отправки. Письменная часть — после проверки преподавателем.':'После отправки появится предварительный разбор однозначных ответов.'),'small'));
  const saved=done?{}:readDraft(draftOwner,w);if(done)removeDraft(draftOwner,w.id);
- const inputs=[];const draftHint=mk('p',Object.values(saved).some(Boolean)?'Восстановлены неотправленные ответы с этой вкладки.':'Ответы сохраняются в этой вкладке до отправки.','small');if(!done)root.append(draftHint);
+ const inputs=[],writtenControls=[],files=window.EasyChemWrittenFiles;let fileBusy=0,fileListOK=true;const current=()=>valid()&&uid===draftOwner&&active===w.id&&root.contains(draftHint);const draftHint=mk('p',Object.values(saved).some(Boolean)?'Восстановлены неотправленные ответы с этой вкладки.':'Ответы сохраняются в этой вкладке до отправки.','small');if(!done)root.append(draftHint);
  const feedback=mk('div');feedback.setAttribute('role','status');if(done){feedback.textContent='Загружаем результат…';root.append(feedback);}
- for(const [i,q] of w.questions.entries()){const box=mk('div',undefined,'builder-item');const label=mk('label','Задание '+(i+1)+(q.line?' · № '+q.line:''));const input=mk('textarea');input.rows=2;input.maxLength=8000;input.value=done?done.answers?.[q.id]||'':saved[q.id]||'';input.readOnly=!!done;input.placeholder='Введи ответ';label.append(input);const bodyNode=mk('p',q.body,'builder-body');box.append(bodyNode,label);if(!done)window.EasyChemAnswerTools?.attachStudent(input,box,bodyNode,q);root.append(box);inputs.push([q.id,input]);if(!done)input.addEventListener('input',()=>{if(valid()&&uid===draftOwner&&active===w.id&&!storeDraft(draftOwner,w,inputs))draftHint.textContent='Черновик не удалось сохранить. Не закрывай вкладку до отправки.';});}
+ for(const [i,q] of w.questions.entries()){
+ const box=mk('div',undefined,'builder-item'),label=mk('label','Задание '+(i+1)+(q.line?' · № '+q.line:'')),input=mk('textarea');input.rows=2;input.maxLength=8000;input.value=done?done.answers?.[q.id]||'':saved[q.id]||'';input.readOnly=!!done;input.placeholder='Введи ответ';label.append(input);
+ const bodyNode=mk('p',q.body,'builder-body');box.append(bodyNode,label);root.append(box);inputs.push([q.id,input]);
+ if(q.answerMode==='file'){
+  input.hidden=true;const info=mk('p','Письменное решение · до '+q.maxPoints+' баллов','small');box.append(info);
+  if(done){if(input.value===files?.MARKER)files.appendViewer(box,client,draftOwner,w.id,q.id,()=>valid()&&uid===draftOwner&&active===w.id);else box.append(mk('p','Решение не прикреплено','small'));}
+  else{
+   input.value='';const status=mk('p','Проверяем наличие файла…','small'),pick=mk('input'),del=btn('Убрать файл',async()=>{if(fileBusy||busy||!current()||!input.value)return;fileBusy++;pick.disabled=del.disabled=true;try{await files.remove(client,draftOwner,w.id,q.id);if(current()){input.value='';update();}}catch(e){if(current())status.textContent=e.message;}finally{fileBusy--;if(current()){pick.disabled=false;del.disabled=false;}}});pick.type='file';pick.accept='image/jpeg,image/png,image/webp,application/pdf';pick.disabled=true;del.hidden=true;
+   function update(){const attached=input.value===files.MARKER;status.textContent=attached?'Файл прикреплён.':'Прикрепи фото или PDF (до 2 МБ).';pick.hidden=attached;del.hidden=!attached;input.dispatchEvent(new Event('input',{bubbles:true}));}
+   pick.onchange=async()=>{const file=pick.files?.[0];if(!file||fileBusy||busy||!current())return;fileBusy++;pick.disabled=del.disabled=true;status.textContent='Загружаем файл…';try{await files.upload(client,draftOwner,w.id,q.id,file);if(current()){input.value=files.MARKER;update();}}catch(e){if(current())status.textContent=e.message;}finally{fileBusy--;pick.value='';if(current()){pick.disabled=false;del.disabled=false;}}};
+   box.append(pick,del,status);writtenControls.push({id:String(q.id),input,pick,del,status,update});
+  }
+ }else if(!done)window.EasyChemAnswerTools?.attachStudent(input,box,bodyNode,q);
+ if(!done)input.addEventListener('input',()=>{if(current()&&!storeDraft(draftOwner,w,inputs))draftHint.textContent='Черновик не удалось сохранить. Не закрывай вкладку до отправки.';});
+ }
+ if(!done&&writtenControls.length){
+  fileBusy++;try{if(!files)throw Error('Модуль загрузки недоступен');const existing=await files.list(client,draftOwner,w.id);if(!current())return;for(const f of writtenControls){f.input.value=existing.has(f.id)?files.MARKER:'';f.update();f.pick.disabled=false;}}
+  catch(e){if(!current())return;fileListOK=false;for(const f of writtenControls)f.status.textContent='Не удалось проверить файлы. Вернись к списку и открой работу снова.';}
+  finally{fileBusy--;}
+ }
  if(done){
  const workId=w.id,owner=uid;
  try{
@@ -66,14 +86,15 @@ async function open(w,done){
   feedback.append(overview);
  }
  const breakdown=mk('details');breakdown.append(mk('summary','Посмотреть разбор заданий'));feedback.append(breakdown);
- for(const item of items){const part=mk('div',undefined,'builder-item'),q=w.questions.find(q=>q.id===item.id),labels={correct:'Верно',incorrect:'Стоит повторить',pending:'Ожидает проверки',excluded:'Не учитывается'};part.append(mk('strong',labels[item.status]||'Ожидает проверки'),mk('p',q?.body||'Задание','builder-body'),mk('p','Твой ответ: '+(item.response||'Нет ответа')));if(item.answer_key!==null&&item.answer_key!==undefined)part.append(mk('p','Ответ: '+item.answer_key));if(item.comment)part.append(mk('p','Комментарий преподавателя: '+item.comment));if(item.status==='incorrect')window.EasyChemLearning?.append(part,{exam:w.exam_type,topic:item.topic,body:q?.body||'',line:q?.line||''});breakdown.append(part);}
+ for(const item of items){const part=mk('div',undefined,'builder-item'),q=w.questions.find(q=>q.id===item.id),labels={correct:'Верно',incorrect:'Стоит повторить',pending:'Ожидает проверки',excluded:'Не учитывается'};part.append(mk('strong',labels[item.status]||'Ожидает проверки'),mk('p',q?.body||'Задание','builder-body'),mk('p','Твой ответ: '+(item.response===files?.MARKER?'Прикреплён письменный файл':item.response||'Нет ответа')));if(Number.isInteger(item.max_points))part.append(mk('p','Первичный балл: '+(item.earned_points??'ожидает проверки')+' / '+item.max_points));if(item.answer_key!==null&&item.answer_key!==undefined)part.append(mk('p','Ответ: '+item.answer_key));if(item.comment)part.append(mk('p','Комментарий преподавателя: '+item.comment));if(item.status==='incorrect')window.EasyChemLearning?.append(part,{exam:w.exam_type,topic:item.topic,body:q?.body||'',line:q?.line||''});breakdown.append(part);}
  }
  }catch(e){if(valid()&&active===workId)feedback.textContent='Не удалось загрузить результат. Обнови список работ.';}
  }
- root.append(btn('К списку работ',()=>{if(!busy&&(done||!inputs.some(([,i])=>i.value.trim())||storeDraft(draftOwner,w,inputs)||confirm('Черновик не сохранился. Вернуться без сохранения?')))renderList();}));
+ root.append(btn('К списку работ',()=>{if(!busy&&!fileBusy&&(done||!inputs.some(([,i])=>i.value.trim())||storeDraft(draftOwner,w,inputs)||confirm('Черновик не сохранился. Вернуться без сохранения?')))renderList();}));
  if(!done){const send=btn('Отправить работу',async()=>{if(busy||!valid()||active!==w.id)return;
+ if(fileBusy||!fileListOK){notice('Дождись загрузки файлов или открой работу повторно.');return;}
  if(inputs.some(([,i])=>!(window.EasyChemAnswerTools?.submissionValue?.(i)??i.value.trim()))&&!confirm('Есть задания без ответа. Всё равно отправить?'))return;
- busy=true;send.disabled=true;storeDraft(draftOwner,w,inputs);try{const answers=Object.fromEntries(inputs.map(([id,i])=>[id,window.EasyChemAnswerTools?.submissionValue?.(i)??i.value.trim()]));const {error}=await client.from('ec_work_submissions').insert({work_id:w.id,student_id:draftOwner,answers});if(error){if(error.code!=='23505')throw error;const existing=await client.from('ec_work_submissions').select('work_id').eq('student_id',draftOwner).eq('work_id',w.id).maybeSingle();if(existing.error||!existing.data)throw error;}removeDraft(draftOwner,w.id);if(!valid()||uid!==draftOwner)return;await load();if(!valid()||uid!==draftOwner)return;const submitted=results.find(r=>r.work_id===w.id);if(submitted)await open(w,submitted);notice('Работа отправлена преподавателю.');}catch(e){if(valid()&&uid===draftOwner)notice('Не удалось подтвердить отправку. Проверь подключение и повтори попытку. Неотправленные ответы сохранены, если доступно хранилище вкладки.');}finally{busy=false;send.disabled=false;}
+ busy=true;send.disabled=true;for(const f of writtenControls){f.pick.disabled=true;f.del.disabled=true;}storeDraft(draftOwner,w,inputs);try{const answers=Object.fromEntries(inputs.map(([id,i])=>[id,window.EasyChemAnswerTools?.submissionValue?.(i)??i.value.trim()]));const {error}=await client.from('ec_work_submissions').insert({work_id:w.id,student_id:draftOwner,answers});if(error){if(error.code!=='23505')throw error;const existing=await client.from('ec_work_submissions').select('work_id').eq('student_id',draftOwner).eq('work_id',w.id).maybeSingle();if(existing.error||!existing.data)throw error;}removeDraft(draftOwner,w.id);if(!valid()||uid!==draftOwner)return;await load();if(!valid()||uid!==draftOwner)return;const submitted=results.find(r=>r.work_id===w.id);if(submitted)await open(w,submitted);notice('Работа отправлена преподавателю.');}catch(e){if(valid()&&uid===draftOwner)notice('Не удалось подтвердить отправку. Проверь подключение и повтори попытку. Неотправленные ответы сохранены, если доступно хранилище вкладки.');}finally{busy=false;send.disabled=false;for(const f of writtenControls){f.pick.disabled=false;f.del.disabled=false;}}
  },'button primary');root.append(send);}
 }
 let timer;
