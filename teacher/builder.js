@@ -58,7 +58,7 @@ function renderBank(){
  $('page').textContent=(page+1)+' / '+pages;$('prev').disabled=page===0;$('next').disabled=page+1>=pages;
 }
 function renderSelected(){
- $('selected-title').textContent='4. Выбранные задания ('+selected.length+')';$('selected').replaceChildren();
+ $('selected-title').textContent='Выбранные задания ('+selected.length+')';$('selected').replaceChildren();
  selected.forEach((q,i)=>{$('selected').append(questionCard(q,button('Убрать',()=>{selected.splice(i,1);renderSelected();renderBank();})));});$('save').disabled=!selected.length;
 }
 function clearBuilder(){selected=[];renderSelected();renderBank();}
@@ -67,7 +67,7 @@ $('exam').addEventListener('change',()=>{if(selected.length&&!confirm('При с
 $('line').addEventListener('change',()=>{page=0;renderBank();});$('search').addEventListener('input',()=>{page=0;renderBank();});
 $('prev').onclick=()=>{page--;renderBank();};$('next').onclick=()=>{page++;renderBank();};
 $('add-own').onclick=()=>run(async()=>{const body=$('own-body').value.trim(),answer=$('own-key').value.trim();if(!body||!answer)throw Error('Заполните условие и ответ или критерии.');if(selected.length>=100)throw Error('Не более 100 заданий.');selected.push({id:crypto.randomUUID(),code:'Авторское',line:'',topic:$('own-topic').value.trim()||'Без темы',body,answer,answerMode:'manual',source:'Авторское задание преподавателя',exam:track()});$('own-body').value='';$('own-key').value='';renderSelected();});
-$('save').onclick=()=>run(async()=>{const title=$('title').value.trim();if(!selected.length)throw Error('Добавьте задания.');if(loading)return;loading=true;$('save').disabled=true;try{const {data,error}=await client.from('ec_work_drafts').insert({teacher_id:owner,exam_type:track(),title,mode:$('mode').value,questions:selected,shuffle_questions:$('shuffle').checked,shuffle_options:false}).select('title').single();if(error)throw error;notice('Черновик сохранён. Ученикам он пока не отправлен.');$('save-status').textContent='Сохранено: '+data.title;$('draft-picker').open=true;$('title').value='';clearBuilder();await loadDrafts();}finally{loading=false;$('save').disabled=!selected.length;}});
+$('save').onclick=()=>run(async()=>{const title=$('title').value.trim();if(!selected.length)throw Error('Добавьте задания.');if(loading)return;loading=true;$('save').disabled=true;try{const {data,error}=await client.from('ec_work_drafts').insert({teacher_id:owner,exam_type:track(),title,mode:$('mode').value,questions:selected,shuffle_questions:$('shuffle').checked,shuffle_options:false}).select('id,title,exam_type').single();if(error)throw error;notice('Черновик сохранён. Ученикам он пока не отправлен.');$('save-status').textContent='Сохранено: '+data.title;$('title').value='';clearBuilder();const delivery=$('delivery');delivery.replaceChildren(mk('h2','2. Кому отправить'),mk('p',data.title));delivery.append(await assignmentPanel(data));delivery.hidden=false;delivery.scrollIntoView({behavior:'smooth'});await loadDrafts();}finally{loading=false;$('save').disabled=!selected.length;}});
 async function assignmentPanel(d){
  ensureOwner();
  const [links,groups,members]=await Promise.all([
@@ -89,7 +89,7 @@ async function assignmentPanel(d){
  const batch_id=crypto.randomUUID();
  const rows=recipients.map(student_id=>({batch_id,draft_id:d.id,teacher_id:owner,student_id,class_id:type==='c'?id:null}));
  const {error}=await client.from('ec_assigned_works').insert(rows);if(error)throw error;
- notice('Работа назначена. Получателей: '+recipients.length);await loadDrafts();await loadAssignments();
+ box.append(mk('p','Работа отправлена. Получателей: '+recipients.length));notice('Работа назначена. Получателей: '+recipients.length);await loadDrafts();await loadAssignments();
  }finally{send.disabled=false;}
  }));
  box.append(send);
@@ -97,7 +97,7 @@ async function assignmentPanel(d){
  if(!confirm('Создать ссылку на 14 дней? Любой, у кого она есть, сможет отправить работу под указанным именем.'))return;
  create.disabled=true;try{
  const {data,error}=await client.from('ec_guest_works').insert({teacher_id:owner,draft_id:d.id}).select('id,token').single();
- if(error)throw error;notice('Ссылка создана. Скопируйте её в разделе «Работы по ссылке».');await loadGuestWorks();
+ if(error)throw error;const url=location.origin+'/account/guest-work.html#'+data.token;const link=mk('input');link.readOnly=true;link.value=url;link.setAttribute('aria-label','Ссылка для ученика');box.append(link,button('Скопировать ссылку',()=>run(async()=>{await navigator.clipboard.writeText(url);notice('Ссылка скопирована.');})));notice('Ссылка создана.');await loadGuestWorks();
  }finally{create.disabled=false;}
  }));
  box.append(create);return box;
@@ -114,7 +114,7 @@ async function loadAssignments(){
  if(!(works.data||[]).some(w=>(submissions.data||[]).some(s=>s.work_id===w.id)))area.append(mk('p','Пока нет выполненных назначенных работ.','small'));
  for(const w of works.data||[]){
  const result=(submissions.data||[]).find(s=>s.work_id===w.id);
- if(!result)continue;
+ if(!result&&new URLSearchParams(location.search).get('view')!=='library')continue;
  const student=(links.data||[]).find(l=>l.student_id===w.student_id);
  const box=mk('article',undefined,'builder-item');
  box.append(mk('strong',w.title+' · '+(student?.student_name||'Ученик '+w.student_id.slice(0,6))),mk('p',result?'Работа отправлена · открыть ответы и проверить статус в аналитике':'Ожидает выполнения','small'));
@@ -146,7 +146,7 @@ async function loadGuestWorks(){
  const result=await client.from('ec_guest_submissions').select('student_name,answers,submitted_at').eq('guest_work_id',w.id).order('submitted_at',{ascending:false}).limit(100);
  if(version!==guestRenderVersion||owner!==renderOwner)return;
  if(result.error)throw result.error;
- const managing=new URLSearchParams(location.search).get('view')==='links';
+ const managing=new URLSearchParams(location.search).get('view')==='links'||new URLSearchParams(location.search).get('view')==='library';
  if(!managing&&!(result.data||[]).length)continue;
  if(!managing)box.replaceChildren(mk('strong',w.title),mk('p','Получено работ: '+result.data.length+' · требуется просмотр','small'));
  else box.append(mk('p','Получено работ: '+(result.data||[]).length,'small'));
