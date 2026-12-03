@@ -50,25 +50,95 @@
     return raw;
   }
 
+function mergeExam(module,local={},remote={}){
+ const pk=module==='oge'?'studentProgress':'progress',ak=module==='oge'?'studentActivity':'activity';
+ const eventId=e=>JSON.stringify([String(module==='oge'?e.questionId:e.id),Number(e.at),Boolean(e.correct),module==='ege'?String(e.studentId):'']);
+ const events=new Map();
+ for(const e of [...(remote[ak]||[]),...(local[ak]||[])])if(e&&typeof e.correct==='boolean'&&Number.isFinite(Number(e.at))&&(module==='oge'?e.questionId!=null:e.id!=null&&e.studentId==='s1'))events.set(eventId(e),e);
+ const activity=[...events.values()].sort((a,b)=>Number(a.at)-Number(b.at));
+ const progress={};
+ for(const source of [remote[pk]||{},local[pk]||{}])for(const [id,p] of Object.entries(source)){
+   if(!p||typeof p!=='object'||module==='ege'&&!id.startsWith('s1:'))continue;
+   const prev=progress[id];if(!prev){progress[id]={...p};continue;}
+   const latest=Number(p.lastAt||0)>=Number(prev.lastAt||0)?p:prev;
+   progress[id]={...prev,...p,...latest,seen:Math.max(Number(prev.seen||0),Number(p.seen||0)),correct:Math.max(Number(prev.correct||0),Number(p.correct||0))};
+   if(module==='oge')progress[id].mistakes=Math.max(Number(prev.mistakes||0),Number(p.mistakes||0));
+ }
+ const totals=new Map();
+ for(const a of activity){const id=module==='oge'?String(a.questionId):'s1:'+String(a.id);const t=totals.get(id)||{seen:0,correct:0};t.seen++;t.correct+=Number(a.correct);totals.set(id,t);}
+ for(const [id,t] of totals){const p=progress[id];if(p){p.seen=Math.max(p.seen||0,t.seen);p.correct=Math.max(p.correct||0,t.correct);if(module==='oge')p.mistakes=Math.max(p.mistakes||0,t.seen-t.correct);}}
+ return {[pk]:progress,[ak]:activity};
+}
+function stable(value){if(Array.isArray(value))return '['+value.map(stable).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stable(value[k])).join(',')+'}';return JSON.stringify(value);}
+  const syncing=new Map();
+  const revisions=new Map();
+  const pendingKey=(owner,module)=>'ec-sync-pending-v1:'+owner+':'+module;
+  const baselineKey=(owner,module)=>'ec-sync-baseline-v1:'+owner+':'+module;
+  function currentOwner(owner){return !!owner&&user?.id===owner&&!passwordRecovery&&localStorage.getItem('ec_progress_local_owner')===owner;}
+  function syncError(message){window.dispatchEvent(new CustomEvent('easychem-sync-error',{detail:String(message)}));}
+  function pendingModules(owner){return Object.keys(KEY_BY_MODULE).filter(m=>localStorage.getItem(pendingKey(owner,m))==='1');}
   async function persist(module) {
-    if (!client || !user || ignoreChanges) return;
-    const data = extract(module, localStorage.getItem(KEY_BY_MODULE[module]));
-    if (!data) return;
-    const {error} = await client.from('ec_progress_snapshots').upsert(
-      {user_id:user.id, module, data, updated_at:new Date().toISOString()},
-      {onConflict:'user_id,module'}
-    );
-    if (error) {
-      window.dispatchEvent(new CustomEvent('easychem-sync-error',{detail:error.message}));
-      throw error;
+    if(!client||!user||ignoreChanges||passwordRecovery)return;
+    const owner=user.id,key=owner+':'+module;
+    if(!currentOwner(owner))return;
+    if(syncing.has(key))return syncing.get(key);
+    const run=(async()=>{
+      const data=extract(module,localStorage.getItem(KEY_BY_MODULE[module]));
+      if(!data)return;
+      const revision=revisions.get(key)||0;
+      const fingerprint=stable(data);
+      for(let attempt=0;attempt<3;attempt++){
+        if(!currentOwner(owner))return;
+        const row=await client.from('ec_progress_snapshots').select('data,updated_at').eq('user_id',owner).eq('module',module).maybeSingle();
+        if(!currentOwner(owner))return;
+        if(row.error)throw row.error;
+        const remote=row.data?.data;
+        const exam=module==='oge'||module==='ege';
+        const baseline=localStorage.getItem(baselineKey(owner,module));
+        let payload=data;
+        if(remote){
+          if(exam)payload=mergeExam(module,data,remote);
+          else if(stable(remote)!==fingerprint&&baseline!==row.data.updated_at){
+            throw Error('Есть другая облачная копия прогресса ('+module+'). Обе копии сохранены. Откройте кабинет перед восстановлением.');
+          }
+        }
+        if(!currentOwner(owner))return;
+        const stamp=new Date(Math.max(Date.now(),Date.parse(row.data?.updated_at||'')+1||0)).toISOString();
+        let saved;
+        if(row.data){
+          saved=await client.from('ec_progress_snapshots').update({data:payload,updated_at:stamp}).eq('user_id',owner).eq('module',module).eq('updated_at',row.data.updated_at).select('updated_at').maybeSingle();
+          if(saved.error)throw saved.error;
+          if(!saved.data)continue;
+        }else{
+          saved=await client.from('ec_progress_snapshots').insert({user_id:owner,module,data:payload,updated_at:stamp}).select('updated_at').single();
+          if(saved.error?.code==='23505')continue;
+          if(saved.error)throw saved.error;
+        }
+        localStorage.setItem(baselineKey(owner,module),saved.data.updated_at);
+        if(currentOwner(owner)&&(revisions.get(key)||0)===revision&&stable(extract(module,localStorage.getItem(KEY_BY_MODULE[module])))===fingerprint){
+          localStorage.removeItem(pendingKey(owner,module));dirty.delete(module);
+        }
+        return;
+      }
+      throw Error('Прогресс изменился на другом устройстве. Локальная копия сохранена; повторите синхронизацию.');
+    })();
+    syncing.set(key,run);
+    try{await run;}catch(error){syncError(error.message);throw error;}finally{
+      syncing.delete(key);
+      if(currentOwner(owner)&&(revisions.get(key)||0)>0&&localStorage.getItem(pendingKey(owner,module))==='1'&&timers.has(module)){
+        // A newer edit may have occurred during the write. Its timer or the next online event retries.
+      }
     }
-    dirty.delete(module);
   }
   function changed(module) {
-    if (!user || ignoreChanges) return;
-    dirty.add(module);
+    if(!user||ignoreChanges||passwordRecovery||!currentOwner(user.id))return;
+    const owner=user.id,key=owner+':'+module;
+    dirty.add(module);revisions.set(key,(revisions.get(key)||0)+1);
+    localStorage.setItem(pendingKey(owner,module),'1');
     clearTimeout(timers.get(module));
-    timers.set(module, setTimeout(() => persist(module).catch(()=>{}), 900));
+    timers.set(module,setTimeout(async()=>{
+      try{if(syncing.has(key))await syncing.get(key);if(currentOwner(owner))await persist(module);}catch(_){}
+    },900));
   }
   // Intercept only five known legacy progress keys. Supabase auth keys and
   // unrelated local data are not touched, read or uploaded.
@@ -106,7 +176,7 @@
     const owner=user.id;
     loading = true; emit();
     try {
-      const {data, error} = await client.from('ec_progress_snapshots').select('module,data').eq('user_id',owner);
+      const {data, error} = await client.from('ec_progress_snapshots').select('module,data,updated_at').eq('user_id',owner);
       if (error) throw error;
       if(user?.id!==owner||passwordRecovery)return {restored:0,skipped:0};
       let restored = 0, skipped = 0;
@@ -117,8 +187,19 @@
           const key = KEY_BY_MODULE[row.module];
           if (!key) continue;
           const raw = localStorage.getItem(key);
-          if (raw && !replace) { skipped++; continue; }
-          localStorage.setItem(key, merge(row.module, raw, row.data || {}));
+          const local=extract(row.module,raw);
+          const isExam=row.module==='oge'||row.module==='ege';
+          if(raw&&!replace){
+            if(!isExam){if(stable(local)===stable(row.data))localStorage.setItem(baselineKey(owner,row.module),row.updated_at);skipped++;continue;}
+            const combined=mergeExam(row.module,local||{},row.data||{});
+            if(stable(combined)===stable(local)){localStorage.setItem(baselineKey(owner,row.module),row.updated_at);skipped++;continue;}
+            localStorage.setItem(key,merge(row.module,raw,combined));
+          }else{
+            if(raw&&replace&&stable(local)!==stable(row.data))localStorage.setItem('ec-sync-before-restore:'+owner+':'+row.module,raw);
+            localStorage.setItem(key,merge(row.module,raw,row.data||{}));
+            if(replace)localStorage.removeItem(pendingKey(owner,row.module));
+          }
+          localStorage.setItem(baselineKey(owner,row.module),row.updated_at);
           restored++;
         }
       } finally { ignoreChanges = false; }
@@ -127,7 +208,8 @@
   }
   async function saveCurrent() {
     if (!user) throw new Error('Сначала войдите в аккаунт');
-    await Promise.all(Object.keys(KEY_BY_MODULE).map(persist));
+    const owner=user.id;
+    await Promise.all(Object.keys(KEY_BY_MODULE).map(async m=>{if(extract(m,localStorage.getItem(KEY_BY_MODULE[m])))localStorage.setItem(pendingKey(owner,m),'1');await persist(m);}));
   }
   async function getProfile() {
     if (!user) return null;
@@ -270,8 +352,8 @@ function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
   window.addEventListener?.('online',()=>{
     if(!user) return;
     flushPractice().catch(()=>{});
-    for(const module of dirty) persist(module).catch(()=>{});
+    for(const module of pendingModules(user.id)) persist(module).catch(()=>{});
   });
   const startup=initialize();
-  startup.then(()=>flushPractice()).catch(()=>{});
+  startup.then(()=>{flushPractice().catch(()=>{});if(user&&!passwordRecovery)for(const m of pendingModules(user.id))persist(m).catch(()=>{});}).catch(()=>{});
 })();
