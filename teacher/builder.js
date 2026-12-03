@@ -125,15 +125,17 @@ async function loadAssignments(){
  }area.append(box);
  }
 }
+let guestRenderVersion=0;
 async function loadGuestWorks(){
- ensureOwner();const area=$('guest-works');
+ const version=++guestRenderVersion;
+ ensureOwner();const renderOwner=owner,area=$('guest-works'),fragment=document.createDocumentFragment();
  const [works,drafts]=await Promise.all([
  client.from('ec_guest_works').select('id,token,draft_id,title,questions,expires_at,closed').eq('teacher_id',owner).order('created_at',{ascending:false}).limit(100),
  client.from('ec_work_drafts').select('id,questions').eq('teacher_id',owner)]);
  for(const r of [works,drafts])if(r.error)throw r.error;
- area.replaceChildren();
- if(!works.data?.length)area.append(mk('p','Пока нет работ по ссылке.','small'));
- for(const w of works.data||[]){
+ if(version!==guestRenderVersion||owner!==renderOwner)return;
+ if(!works.data?.length)fragment.append(mk('p','Пока нет работ по ссылке.','small'));
+ for(const w of new Map((works.data||[]).map(w=>[w.id,w])).values()){
  const box=mk('article',undefined,'builder-item'),expired=Date.parse(w.expires_at)<=Date.now(),link=location.origin+'/account/guest-work.html#'+w.token;
  box.append(mk('strong',w.title),mk('p',w.closed?'Приём закрыт':expired?'Срок действия истёк':'Приём открыт до '+new Date(w.expires_at).toLocaleDateString('ru-RU'),'small'));
  const actions=mk('div',undefined,'builder-actions');
@@ -141,12 +143,14 @@ async function loadGuestWorks(){
  box.append(input);actions.append(button('Скопировать ссылку',()=>run(async()=>{await navigator.clipboard.writeText(link);notice('Ссылка скопирована.');})),button('Закрыть приём',()=>run(async()=>{if(!confirm('Закрыть приём новых ответов?'))return;const {error}=await client.from('ec_guest_works').update({closed:true}).eq('id',w.id).eq('teacher_id',owner);if(error)throw error;await loadGuestWorks();})));
  }box.append(actions);
  const result=await client.from('ec_guest_submissions').select('student_name,answers,submitted_at').eq('guest_work_id',w.id).order('submitted_at',{ascending:false}).limit(100);
+ if(version!==guestRenderVersion||owner!==renderOwner)return;
  if(result.error)throw result.error;
  box.append(mk('p','Получено работ: '+(result.data||[]).length,'small'));
  const draft=(drafts.data||[]).find(d=>d.id===w.draft_id);
  for(const r of result.data||[]){const detail=mk('details');detail.append(mk('summary',r.student_name+' · '+new Date(r.submitted_at).toLocaleString('ru-RU')));for(const q of w.questions){const part=mk('div',undefined,'builder-item');part.append(mk('p',q.body,'builder-body'),mk('p','Ответ ученика: '+(r.answers[q.id]||'Нет ответа')),mk('p','Ключ: '+(draft?.questions?.[Number(q.id)-1]?.answer||'Нет ключа'),'small'));detail.append(part);}box.append(detail);}
- area.append(box);
+ fragment.append(box);
  }
+ if(version===guestRenderVersion&&owner===renderOwner)area.replaceChildren(fragment);
 }
 async function loadDrafts(){
  ensureOwner();const {data,error}=await client.from('ec_work_drafts').select('id,title,exam_type,mode,questions,shuffle_questions,created_at').eq('teacher_id',owner).order('created_at',{ascending:false}).limit(100);if(error)throw error;$('drafts').replaceChildren();
