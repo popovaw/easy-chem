@@ -13,6 +13,7 @@
   const configured = /^https:\/\/[^/]+\.supabase\.co$/.test(config.url || '') &&
     /^(sb_publishable_|eyJ)/.test(config.publishableKey || '') &&
     typeof window.supabase?.createClient === 'function';
+  let passwordRecovery = false;
   const client = configured ? window.supabase.createClient(config.url, config.publishableKey) : null;
   let user = null, loading = false, ignoreChanges = false;
   const timers = new Map();
@@ -148,10 +149,10 @@
       user = data.session?.user || null;
       bindOwner(user?.id || null);
       emit();
-      if (user) {
+      if (user && !passwordRecovery) {
         const result = await restore();
         // Modules read localStorage once at startup; reload only after a real restore.
-        if (result.restored && !sessionStorage.getItem('ec-cloud-restored-once')) {
+        if (result.restored && !location.pathname.startsWith('/account/') && !sessionStorage.getItem('ec-cloud-restored-once')) {
           sessionStorage.setItem('ec-cloud-restored-once','1');
           location.reload();
         }
@@ -161,14 +162,14 @@
     }
   }
   window.EasyChemCloud = {
-    configured, client, get user(){return user;},
+    configured, client, get user(){return user;}, get passwordRecovery(){return passwordRecovery;},
     onChange(fn){listeners.add(fn); fn({user,configured,loading}); return ()=>listeners.delete(fn);},
     async refresh(){const {data,error}=await client.auth.getSession();if(error)throw error;user=data.session?.user||null;bindOwner(user?.id||null);emit();return user;},
     restore,saveCurrent,getProfile,updateProfile,
-    async signOut(){if(!client)return;await client.auth.signOut();user=null;bindOwner(null);emit();sessionStorage.removeItem('ec-cloud-restored-once');},
+    async signOut(){if(!client)return;const {error}=await client.auth.signOut();if(error)throw error;passwordRecovery=false;user=null;bindOwner(null);emit();sessionStorage.removeItem('ec-cloud-restored-once');},
     moduleKeys:KEY_BY_MODULE
   };
-  if (client) client.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;bindOwner(user?.id||null);emit();});
+  if (client) client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY' && session)passwordRecovery=true;if(event==='SIGNED_OUT')passwordRecovery=false;user=session?.user||null;bindOwner(user?.id||null);emit();});
   window.addEventListener?.('online',()=>{
     if(!user) return;
     for(const module of dirty) persist(module).catch(()=>{});
