@@ -44,9 +44,58 @@ $('line').addEventListener('change',()=>{page=0;renderBank();});$('search').addE
 $('prev').onclick=()=>{page--;renderBank();};$('next').onclick=()=>{page++;renderBank();};
 $('add-own').onclick=()=>run(async()=>{const body=$('own-body').value.trim(),answer=$('own-key').value.trim();if(!body||!answer)throw Error('Заполните условие и ответ или критерии.');if(selected.length>=100)throw Error('Не более 100 заданий.');selected.push({id:crypto.randomUUID(),code:'Авторское',line:'',topic:'Своё задание',body,answer,answerMode:'manual',source:'Авторское задание преподавателя',exam:track()});$('own-body').value='';$('own-key').value='';renderSelected();});
 $('save').onclick=()=>run(async()=>{const title=$('title').value.trim();if(!title||!selected.length)throw Error('Укажите название и добавьте задания.');if(loading)return;loading=true;$('save').disabled=true;try{const {error}=await client.from('ec_work_drafts').insert({teacher_id:owner,exam_type:track(),title,mode:$('mode').value,questions:selected,shuffle_questions:$('shuffle').checked,shuffle_options:false});if(error)throw error;notice('Черновик сохранён. Ученикам он пока не отправлен.');$('title').value='';clearBuilder();await loadDrafts();}finally{loading=false;$('save').disabled=!selected.length;}});
+async function assignmentPanel(d){
+ ensureOwner();
+ const [links,groups,members]=await Promise.all([
+ client.from('ec_teacher_links').select('student_id,student_name,exam_type,status').eq('teacher_id',owner).eq('exam_type',d.exam_type).eq('status','accepted'),
+ client.from('ec_classes').select('id,name').eq('teacher_id',owner).eq('exam_type',d.exam_type),
+ client.from('ec_class_members').select('class_id,student_id').eq('teacher_id',owner).eq('exam_type',d.exam_type)]);
+ for(const r of [links,groups,members])if(r.error)throw r.error;
+ const box=mk('div',undefined,'builder-item'), picker=mk('select');picker.setAttribute('aria-label','Кому назначить');
+ picker.add(new Option('Выберите ученика или класс',''));
+ for(const l of links.data||[])picker.add(new Option('Ученик: '+(l.student_name||'Ученик')+' · '+l.student_id.slice(0,6),'s:'+l.student_id));
+ for(const g of groups.data||[])picker.add(new Option('Класс: '+g.name,'c:'+g.id));
+ box.append(mk('strong','Назначить работу'),picker);
+ const send=button('Назначить',()=>run(async()=>{
+ const [type,id]=picker.value.split(':');if(!id)throw Error('Выберите получателя.');
+ const recipients=type==='s'?(links.data||[]).filter(l=>l.student_id===id).map(l=>l.student_id):[...new Set((members.data||[]).filter(m=>m.class_id===id&&(links.data||[]).some(l=>l.student_id===m.student_id)).map(m=>m.student_id))];
+ if(!recipients.length)throw Error('Нет подтверждённых учеников.');
+ if(!confirm('Назначить работу? Получателей: '+recipients.length+'.'))return;
+ send.disabled=true;try{
+ const batch_id=crypto.randomUUID();
+ const rows=recipients.map(student_id=>({batch_id,draft_id:d.id,teacher_id:owner,student_id,class_id:type==='c'?id:null}));
+ const {error}=await client.from('ec_assigned_works').insert(rows);if(error)throw error;
+ notice('Работа назначена. Получателей: '+recipients.length);await loadDrafts();await loadAssignments();
+ }finally{send.disabled=false;}
+ }));
+ box.append(send);return box;
+}
+async function loadAssignments(){
+ ensureOwner();const area=$('assignments');
+ const [works,submissions,links,drafts]=await Promise.all([
+ client.from('ec_assigned_works').select('id,draft_id,student_id,title,mode,questions,created_at').eq('teacher_id',owner).order('created_at',{ascending:false}).limit(200),
+ client.from('ec_work_submissions').select('work_id,answers,submitted_at').limit(1000),
+ client.from('ec_teacher_links').select('student_id,student_name').eq('teacher_id',owner),
+ client.from('ec_work_drafts').select('id,questions').eq('teacher_id',owner)]);
+ for(const r of [works,submissions,links,drafts])if(r.error)throw r.error;
+ area.replaceChildren();
+ if(!works.data?.length)area.append(mk('p','Пока нет назначенных работ.','small'));
+ for(const w of works.data||[]){
+ const result=(submissions.data||[]).find(s=>s.work_id===w.id);
+ const student=(links.data||[]).find(l=>l.student_id===w.student_id);
+ const box=mk('article',undefined,'builder-item');
+ box.append(mk('strong',w.title+' · '+(student?.student_name||'Ученик '+w.student_id.slice(0,6))),mk('p',result?'Работа отправлена · ожидает проверки':'Ожидает выполнения','small'));
+ if(result){
+ const details=mk('details');details.append(mk('summary','Посмотреть ответы'));
+ const draft=(drafts.data||[]).find(d=>d.id===w.draft_id);
+ for(const q of w.questions){const original=draft?.questions?.[Number(q.id)-1];const section=mk('div',undefined,'builder-item');section.append(mk('p',q.body,'builder-body'),mk('p','Ответ ученика: '+(result.answers[q.id]||'Нет ответа')),mk('p','Ключ преподавателя: '+(original?.answer||'Нет ключа'),'small'));details.append(section);}
+ box.append(details);
+ }area.append(box);
+ }
+}
 async function loadDrafts(){
  ensureOwner();const {data,error}=await client.from('ec_work_drafts').select('id,title,exam_type,mode,questions,shuffle_questions,created_at').eq('teacher_id',owner).order('created_at',{ascending:false}).limit(100);if(error)throw error;$('drafts').replaceChildren();
- for(const d of data||[]){const box=mk('div',undefined,'builder-item');box.append(mk('strong',d.title),mk('p',d.exam_type.toUpperCase()+' · '+d.questions.length+' заданий · '+(d.mode==='control'?'Контрольная':'Тренировка'),'small'));const actions=mk('div',undefined,'builder-actions');actions.append(button('Открыть копию',()=>run(async()=>{if(selected.length&&!confirm('Заменить несохранённую подборку?'))return;$('exam').value=d.exam_type;lastExam=d.exam_type;$('title').value=d.title;$('mode').value=d.mode;$('shuffle').checked=d.shuffle_questions;selected=d.questions.slice();renderSelected();await loadBank();notice('Открыта копия. Сохранение создаст новый черновик.');})),button('Удалить черновик',()=>run(async()=>{if(!confirm('Удалить этот черновик?'))return;const {error}=await client.from('ec_work_drafts').delete().eq('id',d.id).eq('teacher_id',owner);if(error)throw error;await loadDrafts();notice('Черновик удалён.');})));box.append(actions);$('drafts').append(box);}
+ for(const d of data||[]){const box=mk('div',undefined,'builder-item');box.append(mk('strong',d.title),mk('p',d.exam_type.toUpperCase()+' · '+d.questions.length+' заданий · '+(d.mode==='control'?'Контрольная':'Тренировка'),'small'));const actions=mk('div',undefined,'builder-actions');actions.append(button('Открыть копию',()=>run(async()=>{if(selected.length&&!confirm('Заменить несохранённую подборку?'))return;$('exam').value=d.exam_type;lastExam=d.exam_type;$('title').value=d.title;$('mode').value=d.mode;$('shuffle').checked=d.shuffle_questions;selected=d.questions.slice();renderSelected();await loadBank();notice('Открыта копия. Сохранение создаст новый черновик.');})),button('Удалить черновик',()=>run(async()=>{if(!confirm('Удалить этот черновик? Если работа уже назначена, удаление будет запрещено.'))return;const {error}=await client.from('ec_work_drafts').delete().eq('id',d.id).eq('teacher_id',owner);if(error)throw error;await loadDrafts();notice('Черновик удалён.');})));box.append(actions);box.append(await assignmentPanel(d));$('drafts').append(box);}
  if(!data?.length)$('drafts').append(mk('p','Пока нет сохранённых работ.','small'));
 }
 let timer;
@@ -56,7 +105,7 @@ async function init(){
  if(ready&&owner===uid)return;
  const profile=await cloud.getProfile();if(cloud.user?.id!==uid)return;
  if(profile?.role!=='teacher'){owner=null;ready=false;$('workspace').hidden=true;$('login').hidden=false;notice('Сначала настройте профиль преподавателя.');return;}
- owner=uid;ready=true;$('workspace').hidden=false;$('login').hidden=true;notice('Конструктор работ');renderSelected();await loadBank();await loadDrafts();
+ owner=uid;ready=true;$('workspace').hidden=false;$('login').hidden=true;notice('Конструктор работ');renderSelected();await loadBank();await loadDrafts();await loadAssignments();
 }
 if(cloud?.configured)cloud.onChange(()=>{clearTimeout(timer);timer=setTimeout(()=>init().catch(e=>{ready=false;notice(e.message);}),0);});else notice('Облачное подключение недоступно.');
 })();
