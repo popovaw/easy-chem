@@ -702,7 +702,7 @@
     document.body.classList.remove("sidebar-open");
   });
   Promise.all([fetch("questions.json").then(r=>{if(!r.ok)throw Error("questions");return r.json()}),fetch("deferred.json").then(r=>{if(!r.ok)throw Error("deferred");return r.json()})])
-    .then(([data,rest])=>{
+    .then(async ([data,rest])=>{
       if(!data || !Array.isArray(data.questions) || !Array.isArray(rest))throw Error('Неправильный формат каталога');
       bank=data.questions;deferred=rest;
       if(new Set(bank.map(q=>q.id)).size!==bank.length)throw Error('Повторяющиеся коды заданий');
@@ -712,10 +712,15 @@
       questionById=new Map(bank.map(q=>[q.id,q]));
       const params=new URLSearchParams(location.search),topic=params.get('topic'),line=params.get('line');
       if(params.get('practice')==='new'&&params.get('mode')==='student'){
-        state.studentId='s1';setRole('student');
-        const ids=pickQuestions('new',null,5);
-        if(ids.length)startQuiz('practice',ids,'Пора изучить новое');else toast('Новых заданий в доступной базе пока нет. Можно закрепить изученное.');
-        history.replaceState(null,'',location.pathname);
+        try{
+          const cloud=window.EasyChemCloud,historyData=await cloud.newPracticeHistory('ege');
+          if((cloud.user?.id||null)!==historyData.owner)throw Error('Account changed');
+          state=loadState();state.studentId='s1';setRole('student');
+          const chosen=cloud.chooseNewPractice(eligible.filter(canAutoGrade),historyData.ids,historyData.topics);
+          if(chosen)startQuiz('practice',chosen.ids,'Новые задания: '+chosen.topic);
+          else toast('Новых заданий в доступной базе пока нет. Можно закрепить изученное.');
+          history.replaceState(null,'',location.pathname);
+        }catch(e){location.replace('/account/practice.html?exam=ege&history=unavailable');}
       }else if(params.get('practice')==='topic'&&params.get('mode')==='student'&&topic&&topic.length<=200){
         const canonical=t=>String(t||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
         const pool=eligible.filter(q=>canonical(q.topic)===canonical(topic)&&(!line||String(q.exam_task_no)===line)&&Number(q.exam_task_no)<29);
