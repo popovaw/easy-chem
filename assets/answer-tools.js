@@ -63,14 +63,14 @@ function parseMatching(body){
 }
 function attachMatching(field,box,parsed){
  const saved=String(field.value||'');const selects=[];
- field.hidden=true;field.style.display='none';
+ field.hidden=true;field.style.display='none';field.dataset.ecMatching='true';
  const group=document.createElement('div');group.style.cssText='display:grid;gap:10px;margin:12px 0';
- const update=()=>{field.value=selects.every(x=>x.value)?selects.map(x=>x.value).join(''):'';field.dispatchEvent(new Event('input',{bubbles:true}));};
+ const update=()=>{field.value=selects.map(x=>x.value||'_').join('');field.dispatchEvent(new Event('input',{bubbles:true}));};
  for(const [i,item] of parsed.letters.entries()){
   const label=document.createElement('label');label.textContent=item.number+') '+item.text;
   const select=document.createElement('select');select.add(new Option('Выбери вариант',''));
   for(const opt of parsed.items)select.add(new Option(opt.number+') '+opt.text,opt.number));
-  select.value=saved[i]||'';select.addEventListener('change',update);selects.push(select);label.append(select);group.append(label);
+  select.value=saved[i]&&saved[i]!=='_'?saved[i]:'';select.addEventListener('change',update);selects.push(select);label.append(select);group.append(label);
  }
  const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить выбор';reset.onclick=()=>{selects.forEach(x=>x.value='');update();};group.append(reset);box.append(group);
 }
@@ -92,5 +92,6 @@ function attachStudent(field,box,bodyNode,q){
  const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить выбор';reset.onclick=()=>{selected.clear();field.value='';render();field.dispatchEvent(new Event('input',{bubbles:true}));};
  box.append(group);if(parsed.tail){const tail=document.createElement('p');tail.textContent=parsed.tail;box.append(tail);}box.append(status,reset);render();
 }
-root.EasyChemAnswerTools=Object.freeze({attach,changeText,parseChoices,parseMatching,attachStudent});
+function submissionValue(field){const v=field.value.trim();return field.dataset.ecMatching==='true'&&v.includes('_')?'':v;}
+root.EasyChemAnswerTools=Object.freeze({attach,changeText,parseChoices,parseMatching,attachStudent,submissionValue});
 })(typeof window!=='undefined'?window:globalThis);
