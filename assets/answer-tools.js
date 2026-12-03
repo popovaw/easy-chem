@@ -74,7 +74,30 @@ function attachMatching(field,box,parsed){
  }
  const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить выбор';reset.onclick=()=>{selects.forEach(x=>x.value='');update();};group.append(reset);box.append(group);
 }
+
+function parseSequence(body){
+ const original=String(body||'');
+ const markers=[...original.matchAll(/(^|\s)([1-9])\)(?=\s)/gu)];
+ if(markers.length<2||markers.length>9)return null;
+ const stem=original.slice(0,markers[0].index).trim();
+ if(!/расположите|установите последовательность|расставьте/i.test(stem)||!/поряд|последовательност|возрастан|убыван|увеличен|уменьшен/i.test(stem)||/соответств/i.test(stem))return null;
+ const items=markers.map((m,i)=>({number:m[2],text:original.slice(m.index+m[0].length,markers[i+1]?.index??original.length).trim()}));
+ const last=items[items.length-1];const tail=last.text.match(/\s+(?=(?:Запишите|В ответе|Ответом)\s)/i);if(tail)last.text=last.text.slice(0,tail.index).trim();
+ if(items.some((x,i)=>Number(x.number)!==i+1||!x.text))return null;
+ return {items};
+}
+function attachSequence(field,box,parsed){
+ const selected=[...new Set(String(field.value||'').split('').filter(n=>parsed.items.some(x=>x.number===n)))];
+ field.hidden=true;field.style.display='none';field.dataset.ecSequence=String(parsed.items.length);
+ const group=document.createElement('div');group.style.cssText='display:grid;gap:8px;margin:12px 0';
+ const status=document.createElement('p');status.setAttribute('aria-live','polite');const buttons=[];
+ function render(){for(const [item,b] of buttons){const i=selected.indexOf(item.number);b.textContent=(i<0?'':(i+1)+'-е место · ')+item.number+') '+item.text;b.setAttribute('aria-pressed',String(i>=0));b.style.background=i>=0?'#eee6fc':'#fff';}status.textContent='Порядок: '+(selected.join(' → ')||'не выбран');}
+ function update(){field.value=selected.join('');render();field.dispatchEvent(new Event('input',{bubbles:true}));}
+ for(const item of parsed.items){const b=document.createElement('button');b.type='button';b.className='button muted';b.style.cssText='text-align:left;white-space:normal';b.onclick=()=>{const i=selected.indexOf(item.number);if(i>=0)selected.splice(i,1);else selected.push(item.number);update();};buttons.push([item,b]);group.append(b);}
+ const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить порядок';reset.onclick=()=>{selected.length=0;update();};box.append(group,status,reset);render();
+}
 function attachStudent(field,box,bodyNode,q){
+ const sequence=parseSequence(q.body);if(sequence&&q.answerMode==='ordered'){attachSequence(field,box,sequence);return;}
  const matching=parseMatching(q.body);if(matching&&q.answerMode!=='manual'){attachMatching(field,box,matching);return;}
  const parsed=parseChoices(q.body);
  if(!parsed||q.answerMode==='manual'||q.answerMode==='ordered'){
@@ -92,6 +115,6 @@ function attachStudent(field,box,bodyNode,q){
  const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить выбор';reset.onclick=()=>{selected.clear();field.value='';render();field.dispatchEvent(new Event('input',{bubbles:true}));};
  box.append(group);if(parsed.tail){const tail=document.createElement('p');tail.textContent=parsed.tail;box.append(tail);}box.append(status,reset);render();
 }
-function submissionValue(field){const v=field.value.trim();return field.dataset.ecMatching==='true'&&v.includes('_')?'':v;}
-root.EasyChemAnswerTools=Object.freeze({attach,changeText,parseChoices,parseMatching,attachStudent,submissionValue});
+function submissionValue(field){const v=field.value.trim();return (field.dataset.ecMatching==='true'&&v.includes('_'))||(field.dataset.ecSequence&&v.length!==Number(field.dataset.ecSequence))?'':v;}
+root.EasyChemAnswerTools=Object.freeze({attach,changeText,parseChoices,parseMatching,parseSequence,attachStudent,submissionValue});
 })(typeof window!=='undefined'?window:globalThis);
