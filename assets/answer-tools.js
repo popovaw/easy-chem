@@ -49,10 +49,36 @@ function parseChoices(body){
  if(items.length<2||required>=items.length||items.some((v,i)=>Number(v.number)!==i+1||!v.text.trim()||/\s[1-9][.)]\s/.test(v.text)))return null;
  return {stem,items,required,tail:tail.join('\n')};
 }
+
+function parseMatching(body){
+ const original=String(body||'');
+ if(!/установите соответствие/i.test(original))return null;
+ const markers=[...original.matchAll(/(^|\s)([А-ГД]|[1-9])\)(?=\s)/gu)];
+ const entries=markers.map((m,i)=>({number:m[2],text:original.slice(m.index+m[0].length,markers[i+1]?.index??original.length).trim()}));
+ const letters=entries.filter(x=>/^[А-ГД]$/.test(x.number)),items=entries.filter(x=>/^\d$/.test(x.number));
+ if(letters.length<2||items.length<2||entries.some(x=>!x.text)||letters.some((x,i)=>x.number!=='АБВГД'[i])||items.some((x,i)=>Number(x.number)!==i+1))return null;
+ const last=entries[entries.length-1],tail=last.text.match(/\s+(?=(?:Запишите|Заполните|В ответе|Ответом)\s)/i);
+ if(tail)last.text=last.text.slice(0,tail.index).trim();
+ return {letters,items};
+}
+function attachMatching(field,box,parsed){
+ const saved=String(field.value||'');const selects=[];
+ field.hidden=true;field.style.display='none';
+ const group=document.createElement('div');group.style.cssText='display:grid;gap:10px;margin:12px 0';
+ const update=()=>{field.value=selects.every(x=>x.value)?selects.map(x=>x.value).join(''):'';field.dispatchEvent(new Event('input',{bubbles:true}));};
+ for(const [i,item] of parsed.letters.entries()){
+  const label=document.createElement('label');label.textContent=item.number+') '+item.text;
+  const select=document.createElement('select');select.add(new Option('Выбери вариант',''));
+  for(const opt of parsed.items)select.add(new Option(opt.number+') '+opt.text,opt.number));
+  select.value=saved[i]||'';select.addEventListener('change',update);selects.push(select);label.append(select);group.append(label);
+ }
+ const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить выбор';reset.onclick=()=>{selects.forEach(x=>x.value='');update();};group.append(reset);box.append(group);
+}
 function attachStudent(field,box,bodyNode,q){
+ const matching=parseMatching(q.body);if(matching&&q.answerMode!=='manual'){attachMatching(field,box,matching);return;}
  const parsed=parseChoices(q.body);
  if(!parsed||q.answerMode==='manual'||q.answerMode==='ordered'){
-  field.rows=1;field.placeholder='Введи ответ';return;
+  field.rows=1;field.placeholder='Введи ответ';if(/(?:рассчитайте|вычислите|определите массу|определите объ[её]м|ответ.*(?:граммах|литрах|процентах))/i.test(q.body||'')&&!/соответств|уравнени/i.test(q.body||'')){field.inputMode='decimal';}return;
  }
  const selected=new Set(String(field.value||'').split('').filter(v=>parsed.items.some(x=>x.number===v)));
  if(selected.size>parsed.required)selected.clear();
@@ -66,5 +92,5 @@ function attachStudent(field,box,bodyNode,q){
  const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить выбор';reset.onclick=()=>{selected.clear();field.value='';render();field.dispatchEvent(new Event('input',{bubbles:true}));};
  box.append(group);if(parsed.tail){const tail=document.createElement('p');tail.textContent=parsed.tail;box.append(tail);}box.append(status,reset);render();
 }
-root.EasyChemAnswerTools=Object.freeze({attach,changeText,parseChoices,attachStudent});
+root.EasyChemAnswerTools=Object.freeze({attach,changeText,parseChoices,parseMatching,attachStudent});
 })(typeof window!=='undefined'?window:globalThis);
