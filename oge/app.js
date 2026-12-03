@@ -379,6 +379,7 @@
     if(!state.studentProgress)state.studentProgress={};
     if(!state.studentActivity)state.studentActivity=[];
     studentCabinet.recordAnswer(state.studentProgress,state.studentActivity,question,attempt.marks[index]);
+    if(studentDemo && assignmentForDemo(studentDemo.assignmentId)?.isStudentGenerated)window.EasyChemCloud?.recordPractice?.('oge',question,attempt.marks[index],attempt.answers?.[index]);
     if(!Array.isArray(attempt.statsRecorded))attempt.statsRecorded=[];
     attempt.statsRecorded[index]=true;
   }
