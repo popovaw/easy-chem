@@ -20,11 +20,12 @@
     el.textContent = text;
     el.classList.toggle('error', error);
   }
+  function renderTeacherPage(){const teacher=profile?.role==='teacher';const settings=teacher&&location.hash==='#profile-settings',students=teacher&&location.hash==='#link-section';$('teacher-home').hidden=!teacher||settings||students;$('link-section').hidden=teacher&&!students;$('profile-settings').hidden=teacher&&!settings;$('profile-settings').open=!teacher||settings;}
   function show(id) {
     ['not-configured','auth-view','profile-view','recovery-view'].forEach(key => $(key).hidden = key !== id);
-    const teacher=id==='profile-view'&&profile?.role==='teacher';document.body.classList.toggle('teacher-account',teacher);$('teacher-nav').hidden=!teacher;
+    const teacher=id==='profile-view'&&profile?.role==='teacher';document.body.classList.toggle('teacher-account',teacher);$('teacher-nav').hidden=!teacher;renderTeacherPage();
   }
-  window.addEventListener('hashchange',()=>{if(profile?.role==='teacher'){const settings=location.hash==='#profile-settings';$('link-section').hidden=settings;$('profile-settings').hidden=!settings;$('profile-settings').open=settings;}});
+  window.addEventListener('hashchange',()=>{if(profile?.role==='teacher'){renderTeacherPage();}});
   function setTab(next) {
     tab = next;
     document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active',el.dataset.tab === next));
@@ -121,7 +122,7 @@
     $('continue-link').href = profile.role === 'teacher' ? '/teacher/' :
       profile.target_exam === 'ege' ? '/ege/' : '/oge/?mode=student';
     show('profile-view');
-    if(profile.role==='teacher'){const settings=location.hash==='#profile-settings';$('link-section').hidden=settings;$('profile-settings').hidden=!settings;$('profile-settings').open=settings;}
+    if(profile.role==='teacher'){renderTeacherPage();}
     await renderLinks();
   }
 
