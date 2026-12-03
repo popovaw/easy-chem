@@ -24,6 +24,7 @@
     ['not-configured','auth-view','profile-view','recovery-view'].forEach(key => $(key).hidden = key !== id);
     const teacher=id==='profile-view'&&profile?.role==='teacher';document.body.classList.toggle('teacher-account',teacher);$('teacher-nav').hidden=!teacher;
   }
+  window.addEventListener('hashchange',()=>{if(profile?.role==='teacher'){const settings=location.hash==='#profile-settings';$('link-section').hidden=settings;$('profile-settings').hidden=!settings;$('profile-settings').open=settings;}});
   function setTab(next) {
     tab = next;
     document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active',el.dataset.tab === next));
@@ -120,6 +121,7 @@
     $('continue-link').href = profile.role === 'teacher' ? '/teacher/' :
       profile.target_exam === 'ege' ? '/ege/' : '/oge/?mode=student';
     show('profile-view');
+    if(profile.role==='teacher'){const settings=location.hash==='#profile-settings';$('link-section').hidden=settings;$('profile-settings').hidden=!settings;$('profile-settings').open=settings;}
     await renderLinks();
   }
 
@@ -169,7 +171,7 @@
     section.replaceChildren();
     section.append(element('h3',profile.role === 'teacher'?'Мои ученики':'Мои преподаватели и репетиторы'));
     const help = element('p',profile.role === 'teacher'
-      ? 'Пригласите ученика по коду и подтвердите его заявку. Только после вашего решения кабинеты будут связаны. Реальные назначения пока в разработке.'
+      ? 'Пригласите ученика по коду и подтвердите его заявку. Только после вашего решения кабинеты будут связаны. '
       : 'Введите код своего учителя или репетитора. Преподаватель подтвердит заявку. Самостоятельные тренировки остаются личными.','small');
     section.append(help);
     section.append(actionButton('Обновить список',async()=>{await renderLinks();message('Список обновлён.');}));
@@ -256,7 +258,7 @@
         const {error}=await client.from('ec_teacher_links').delete()
           .eq('teacher_id',link.teacher_id).eq('student_id',link.student_id).eq('exam_type',link.exam_type);
         if(error)throw error;await renderLinks();message('Связь удалена.');
-      }));section.append(row);
+      }));if(profile.role==='teacher'&&link.status==='accepted'){const detail=element('details');detail.className='student-profile';detail.append(element('summary',(name||'Ученик')+' · '+examName(link.exam_type)),row);section.append(detail);}else section.append(row);
     }
     await renderClasses(section,links.data||[]);
   }
