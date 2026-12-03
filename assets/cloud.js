@@ -125,9 +125,7 @@ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join
     syncing.set(key,run);
     try{await run;}catch(error){syncError(error.message);throw error;}finally{
       syncing.delete(key);
-      if(currentOwner(owner)&&(revisions.get(key)||0)>0&&localStorage.getItem(pendingKey(owner,module))==='1'&&timers.has(module)){
-        // A newer edit may have occurred during the write. Its timer or the next online event retries.
-      }
+
     }
   }
   function changed(module) {
@@ -209,7 +207,19 @@ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join
   async function saveCurrent() {
     if (!user) throw new Error('Сначала войдите в аккаунт');
     const owner=user.id;
-    await Promise.all(Object.keys(KEY_BY_MODULE).map(async m=>{if(extract(m,localStorage.getItem(KEY_BY_MODULE[m])))localStorage.setItem(pendingKey(owner,m),'1');await persist(m);}));
+    if(!currentOwner(owner))throw Error('Проверьте вход в аккаунт.');
+    const modules=Object.keys(KEY_BY_MODULE).filter(m=>extract(m,localStorage.getItem(KEY_BY_MODULE[m])));
+    const result=await Promise.allSettled(modules.map(async m=>{
+      localStorage.setItem(pendingKey(owner,m),'1');
+      if(syncing.has(owner+':'+m))await syncing.get(owner+':'+m);
+      if(!currentOwner(owner))throw Error('Аккаунт изменился');
+      await persist(m);
+      if(localStorage.getItem(pendingKey(owner,m))==='1')throw Error('Есть несохранённые изменения');
+    }));
+    if(!currentOwner(owner))throw Error('Аккаунт изменился. Проверьте результаты после входа.');
+    const failed=modules.filter((_,i)=>result[i].status==='rejected');
+    if(failed.length)throw Error('Не все разделы отправлены: '+failed.join(', ')+'. Локальные копии сохранены. При конфликте не заменяйте прогресс без проверки.');
+    return {saved:modules.length};
   }
   async function getProfile() {
     if (!user) return null;
@@ -345,6 +355,7 @@ function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
     onChange(fn){listeners.add(fn); fn({user,configured,loading}); return ()=>listeners.delete(fn);},
     async refresh(){const {data,error}=await client.auth.getSession();if(error)throw error;user=data.session?.user||null;bindOwner(user?.id||null);emit();return user;},
     restore,saveCurrent,getProfile,updateProfile,recordPractice,flushPractice,newPracticeHistory,chooseNewPractice,
+    pendingSync(){return user&&currentOwner(user.id)?pendingModules(user.id):[];},
     async signOut(){if(!client)return;const {error}=await client.auth.signOut();if(error)throw error;passwordRecovery=false;user=null;bindOwner(null);emit();sessionStorage.removeItem('ec-cloud-restored-once');},
     moduleKeys:KEY_BY_MODULE
   };
