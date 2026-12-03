@@ -80,7 +80,7 @@
       if (tab === 'signup') {
         const full_name = String(form.get('full_name')||'').trim().slice(0,100);
         if (!full_name) throw new Error('Напишите имя, как к вам обращаться.');
-        const options = {data:{full_name,role:form.get('role'),target_exam:form.get('exam'),invite_code:validInvite||undefined},
+        const options = {data:{full_name,role:form.get('role'),target_exam:form.get('role')==='teacher'?'oge':form.get('exam'),invite_code:validInvite||undefined},
           emailRedirectTo:location.origin+'/account/'};
         const {data,error} = await client.auth.signUp({email,password,options});
         if (error) throw error;
@@ -128,7 +128,7 @@
     event.preventDefault();
     run(event.submitter,async () => {
       await cloud.updateProfile({full_name:$('profile-name').value,role:$('profile-role').value,
-        target_exam:$('profile-exam').value});
+        target_exam:$('profile-role').value==='teacher'?(profile.target_exam||'oge'):$('profile-exam').value});
       profile = null;loadedUser = null;
       await loadUser();
       message('Профиль сохранён.');
@@ -286,7 +286,7 @@
     section.append(panel);
     if(teacher){
       const name=element('input');name.placeholder='Например, 9А или группа ЕГЭ';name.maxLength=100;name.setAttribute('aria-label','Название класса');
-      const track=examSelect(profile.target_exam);
+      const track=examSelect('oge');
       const row=element('div',undefined,'link-row');
       row.append(name,track,actionButton('Создать класс',async()=>{
         const value=name.value.trim();if(!value)throw new Error('Введите название класса.');
