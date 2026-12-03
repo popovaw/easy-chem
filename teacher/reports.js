@@ -36,41 +36,82 @@ function topicCard(list){const r=list[0],s=stats(list),box=mk('div',undefined,'r
 function render(){if(queueMode){renderQueue();return;}const list=scope();$('topics').replaceChildren();const topics=buckets(list,key).sort((a,b)=>(stats(b).pct??-1)-(stats(a).pct??-1)||stats(b).errors-stats(a).errors);for(const t of topics)$('topics').append(topicCard(t));if(!topics.length)$('topics').append(mk('p','Пока нет ответов в выбранном периоде.','small'));
  $('people').replaceChildren();for(const p of buckets(list.filter(r=>r.student_id),personKey)){const s=stats(p),box=mk('div',undefined,'report-row');box.append(mk('strong',person(p[0])),mk('p',s.checked?s.errors+' ошибок из '+s.checked+' · '+s.pct+'%':'Ожидает проверки','small'));const b=mk('button','Индивидуальный отчёт','button muted');b.type='button';b.onclick=()=>{$('student').value=p[0].student_id;chosenTopic=null;page=0;render();};box.append(b);$('people').append(box);}
  if(!$('people').children.length)$('people').append(mk('p','Нет идентифицированных учеников в этой выборке.','small'));renderPublication();renderReviews();}
-async function review(r,status,button,comment){if(!authorized())return;button.disabled=true;try{const reviewer=owner,change={status,comment,updated_at:new Date().toISOString()};const table=client.from('ec_answer_reviews');const write=r.manually_reviewed?table.update(change).eq('teacher_id',reviewer).eq('kind',r.kind).eq('submission_id',r.submission_id).eq('question_no',r.question_no):table.insert({teacher_id:reviewer,kind:r.kind,submission_id:r.submission_id,question_no:r.question_no,...change});const {data,error}=await write.select('question_no').single();if(!authorized()||owner!==reviewer)return;if(!error&&!data)throw Error('Решение не сохранено');if(error)throw error;r.status=status;r.comment=comment;r.manually_reviewed=true;render();notice('Решение сохранено. Статистика пересчитана.');}catch(e){notice(e.message);}finally{button.disabled=false;}}
+const FILE_MARKER='__ec_written_file_v1__';
+function responseLabel(r){return r.response===FILE_MARKER?'Прикреплён письменный файл':r.response||'Нет ответа';}
+function reviewLabel(r){return r.written_file&&Number.isInteger(r.earned_points)&&r.earned_points>0&&r.earned_points<r.max_points?'Частично верно':labels[r.status];}
+async function review(r,status,button,comment,points=null){
+ if(!authorized())return;
+ const reviewer=owner;button.disabled=true;
+ try{
+  const change={status,comment,updated_at:new Date().toISOString()};if(r.written_file)change.points=points;
+  const table=client.from('ec_answer_reviews');
+  const write=r.manually_reviewed?table.update(change).eq('teacher_id',reviewer).eq('kind',r.kind).eq('submission_id',r.submission_id).eq('question_no',r.question_no):table.insert({teacher_id:reviewer,kind:r.kind,submission_id:r.submission_id,question_no:r.question_no,...change});
+  const {data,error}=await write.select('question_no').single();if(!authorized()||owner!==reviewer)return;if(error)throw error;if(!data)throw Error('Решение не сохранено');
+  r.status=status;r.comment=comment;r.manually_reviewed=true;if(r.written_file)r.earned_points=points;
+  if(r.written_file&&r.kind==='account'&&!rows.some(x=>x.kind==='account'&&x.submission_id===r.submission_id&&x.status==='pending')){
+   const {data:ok,error:publishError}=await client.rpc('ec_publish_work',{p_work:r.submission_id});
+   if(!authorized()||owner!==reviewer)return;
+   if(publishError||ok!==true){render();notice('Балл сохранён. Не удалось открыть итог ученику — повторите публикацию.');return;}
+   await load();notice('Балл сохранён, результат доступен ученику.');return;
+  }
+  render();notice('Решение сохранено. Статистика пересчитана.');
+ }catch(e){if(authorized()&&owner===reviewer)notice(e.message||'Не удалось сохранить решение.');}finally{button.disabled=false;}
+}
 function queueGroups(list,pubs){
  const published=new Set(pubs.map(p=>p.work_id));
  return buckets(list,r=>r.kind+'|'+r.submission_id).map(items=>{
   const pending=items.filter(r=>r.status==='pending');
-  const written=pending.filter(r=>(r.exam_type==='oge'&&Number(r.task_no)>=20&&Number(r.task_no)<=24)||(r.exam_type==='ege'&&Number(r.task_no)>=29&&Number(r.task_no)<=35));
+  const written=pending.filter(r=>r.kind==='account'&&r.written_file&&r.response===FILE_MARKER);
+  const legacy=pending.filter(r=>!written.includes(r));
   const ready=!pending.length&&items[0].kind==='account'&&!published.has(items[0].submission_id)&&items.some(r=>r.manually_reviewed);
-  return {items,pending,written,ready};
- }).filter(g=>g.pending.length||g.ready);
+  return {items,pending,written,legacy,ready};
+ }).filter(g=>g.written.length||g.legacy.length||g.ready);
+}
+function appendWrittenReview(parent,r){
+ const grid=mk('div',undefined,'review-columns'),response=mk('div'),criteria=mk('div');
+ response.append(mk('strong','Работа ученика'));
+ criteria.append(mk('strong','Критерии проверки'),mk('p',r.criteria||'Критерии не указаны.','builder-body'),mk('strong','Максимальный балл: '+(r.max_points??'—')));
+ if(r.answer_key&&r.answer_key!==r.criteria){const key=mk('details');key.append(mk('summary','Эталонный ответ'),mk('p',r.answer_key,'builder-body'));criteria.append(key);}
+ grid.append(response,criteria);parent.append(grid);
+ if(r.response!==FILE_MARKER){response.append(mk('p','Решение не прикреплено.','small'));parent.append(mk('p','0 / '+(r.max_points??'—')+' баллов','small'));return;}
+ const files=window.EasyChemWrittenFiles,reviewer=owner;
+ if(!files){response.append(mk('p','Модуль просмотра недоступен. Обновите страницу.'));return;}
+ if(!Number.isInteger(r.max_points)||r.max_points<1||r.max_points>10||!r.criteria?.trim()){parent.append(mk('p','Уточните критерии и максимальный балл.'));return;}
+ const score=mk('select');score.setAttribute('aria-label','Первичный балл');const empty=mk('option','Выберите балл');empty.value='';score.append(empty);
+ for(let n=0;n<=r.max_points;n++){const opt=mk('option',n+' / '+r.max_points);opt.value=String(n);score.append(opt);}score.value=Number.isInteger(r.earned_points)?String(r.earned_points):'';
+ const sl=mk('label','Первичный балл');sl.append(score);
+ const comment=mk('textarea');comment.rows=2;comment.maxLength=4000;comment.value=r.comment||'';comment.placeholder='Комментарий (необязательно)';comment.setAttribute('aria-label','Комментарий преподавателя');
+ const save=mk('button','Подтвердить балл','button primary');save.type='button';save.disabled=true;
+ let opened=false;const current=()=>authorized()&&owner===reviewer;
+ const enable=()=>{save.disabled=!opened||score.value==='';};score.onchange=enable;
+ files.appendViewer(response,client,r.student_id,r.submission_id,r.question_no,current,()=>{opened=true;enable();});
+ save.onclick=()=>{if(!current()||!opened||score.value==='')return;const points=Number(score.value);if(!Number.isInteger(points)||points<0||points>r.max_points)return;review(r,points===r.max_points?'correct':'incorrect',save,comment.value.trim(),points);};
+ criteria.append(sl,comment,save);
 }
 function renderQueue(){
+ window.EasyChemWrittenFiles?.resetPreviews();
  const area=$('queue-list');area.replaceChildren();
- const groups=queueGroups(rows,publications);
+ const allGroups=queueGroups(rows,publications),groups=allGroups.filter(g=>g.written.length||g.ready);
  const search=$('queue-search').value.trim().toLowerCase();
  const filtered=groups.filter(g=>!search||[person(g.items[0]),g.items[0].title].join(' ').toLowerCase().includes(search));
  $('queue-count').textContent=groups.length?'Работ требуют внимания: '+groups.length:'Нет работ, требующих внимания';
- if(!filtered.length)area.append(mk('p',groups.length?'По запросу ничего не найдено.':'Все результаты тестов проверяются автоматически. Новых работ для ручной проверки нет.','small'));
+ if(!filtered.length)area.append(mk('p',groups.length?'По запросу ничего не найдено.':'Тесты проверяются автоматически. Новых письменных файлов нет.','small'));
  for(const g of filtered){
   const row=g.items[0],box=mk('article',undefined,'report-row'),s=stats(g.items);
   box.append(mk('strong',person(row)+' · '+row.title),mk('p',track(row)+' · '+new Date(row.submitted_at).toLocaleString('ru-RU')+' · Верно '+s.correct+' / '+s.checked+' проверенных','small'));
   if(g.ready){
    const b=mk('button','Открыть результат ученику','button primary');b.type='button';b.onclick=async()=>{if(!authorized())return;b.disabled=true;try{const {data,error}=await client.rpc('ec_publish_work',{p_work:row.submission_id});if(error||data!==true)throw error||Error('Не удалось опубликовать');await load();notice('Результат доступен ученику.');}catch(e){notice(e.message);b.disabled=false;}};box.append(b);
   }else{
-   if(g.written.length)box.append(mk('p','Письменных ответов: '+g.written.length+' · пока доступны только отправленные текстовые ответы, не фотографии.','small'));
-   if(g.pending.length>g.written.length)box.append(mk('p','Неоднозначных или авторских ключей: '+(g.pending.length-g.written.length)+' · требуется уточнение, это не очередь письменных файлов.','small'));
-   for(const r of g.pending){
-    const d=mk('details',undefined,'builder-item');d.append(mk('summary','Задание '+r.question_no+(r.task_no?' · № '+r.task_no:'')+' · '+r.topic),mk('p',r.body,'builder-body'));
-    const grid=mk('div',undefined,'review-columns'),response=mk('div'),criteria=mk('div');
-    response.append(mk('strong','Ответ ученика'),mk('p',r.response||'Нет ответа','builder-body'));criteria.append(mk('strong','Ключ / критерии преподавателя'),mk('p',r.answer_key||'Ключ отсутствует','builder-body'));grid.append(response,criteria);d.append(grid);
-    const comment=mk('textarea');comment.rows=2;comment.maxLength=4000;comment.value=r.comment||'';comment.placeholder='Комментарий (необязательно)';comment.setAttribute('aria-label','Комментарий');d.append(comment);
-    const actions=mk('div',undefined,'builder-actions');for(const v of ['correct','incorrect','excluded']){const b=mk('button',labels[v],'button muted');b.type='button';b.onclick=()=>review(r,v,b,comment.value.trim());actions.append(b);}d.append(actions);box.append(d);
+   box.append(mk('p','Письменных решений: '+g.written.length,'small'));
+   for(const r of g.written){
+    const d=mk('details',undefined,'builder-item');d.append(mk('summary','Задание '+r.question_no+(r.task_no?' · № '+r.task_no:'')+' · '+r.topic),mk('p',r.body,'builder-body'));appendWrittenReview(d,r);box.append(d);
    }
+   if(g.legacy.length)box.append(mk('p','Есть также старые ответы с неуточнёнными ключами; они доступны в аналитике.','small'));
   }
   area.append(box);
  }
+ const legacyCount=allGroups.reduce((n,g)=>n+g.legacy.length,0);
+ if(legacyCount){const d=mk('details',undefined,'builder-item');d.append(mk('summary','Старые или неоднозначные ответы: '+legacyCount),mk('p','Эти ответы не являются письменными файлами. Уточняются отдельно в аналитике.','small'));const a=mk('a','Открыть аналитику','button muted');a.href='/teacher/reports.html';d.append(a);area.append(d);}
 }
 function renderPublication(){
  const area=$('publication');area.replaceChildren();
@@ -82,8 +123,8 @@ function renderPublication(){
  const b=mk('button',published?'Обновить опубликованный результат':'Открыть результат ученику','button muted');b.type='button';b.disabled=s.pending>0;b.onclick=async()=>{if(!authorized()||!confirm('Открыть проверенные ответы и комментарии ученику?'))return;b.disabled=true;try{const {data,error}=await client.rpc('ec_publish_work',{p_work:row.submission_id});if(error||data!==true)throw error||Error('Не удалось опубликовать');await load();notice('Результат доступен ученику.');}catch(e){notice(e.message);b.disabled=false;}};if(!auto||published)box.append(b);area.append(box);
  }if(!list.length)area.append(mk('p','Нет отправленных работ зарегистрированных учеников.','small'));
 }
-function renderReviews(){const status=$('status').value;const list=scope().filter(r=>(!status||r.status===status)&&(!chosenTopic||key(r)===chosenTopic));const total=Math.max(1,Math.ceil(list.length/20));page=Math.max(0,Math.min(page,total-1));$('reviews').replaceChildren();if(chosenTopic){const b=mk('button','Снять фильтр темы','button muted');b.onclick=()=>{chosenTopic=null;page=0;renderReviews();};$('reviews').append(b);}
- for(const r of list.slice(page*20,page*20+20)){const d=mk('details',undefined,'report-row');d.append(mk('summary',person(r)+' · '+r.topic+' · '+labels[r.status]),mk('p',r.title+' · '+new Date(r.submitted_at).toLocaleDateString('ru-RU'),'small'),mk('p',r.body,'builder-body'),mk('p','Ответ ученика: '+(r.response||'Нет ответа')),mk('p','Ключ: '+r.answer_key),mk('p',r.manually_reviewed?'Решение преподавателя':r.auto_status==='pending'?'Требуется проверка':'Автоматическая проверка','small'));if(r.status==='incorrect'){const hits=window.EasyChemLearning?.theory(r.topic,r.body)||[];if(hits.length)d.append(mk('p','Ученику будет предложена теория: '+hits.map(x=>x.title).join('; '),'small'));}if(r.auto_status!=='pending'&&!r.manually_reviewed){$('reviews').append(d);continue;}const comment=mk('textarea');comment.rows=3;comment.maxLength=4000;comment.value=r.comment||'';comment.placeholder='Комментарий преподавателя';comment.setAttribute('aria-label','Комментарий преподавателя');d.append(comment);const actions=mk('div',undefined,'builder-actions');for(const [v,l] of Object.entries(labels)){const b=mk('button',l,'button muted');b.type='button';b.onclick=()=>review(r,v,b,comment.value.trim());actions.append(b);}const save=mk('button','Сохранить комментарий','button muted');save.type='button';save.onclick=()=>review(r,r.status,save,comment.value.trim());actions.append(save);d.append(actions);$('reviews').append(d);}
+function renderReviews(){window.EasyChemWrittenFiles?.resetPreviews();const status=$('status').value;const list=scope().filter(r=>(!status||r.status===status)&&(!chosenTopic||key(r)===chosenTopic));const total=Math.max(1,Math.ceil(list.length/20));page=Math.max(0,Math.min(page,total-1));$('reviews').replaceChildren();if(chosenTopic){const b=mk('button','Снять фильтр темы','button muted');b.onclick=()=>{chosenTopic=null;page=0;renderReviews();};$('reviews').append(b);}
+ for(const r of list.slice(page*20,page*20+20)){const d=mk('details',undefined,'report-row');d.append(mk('summary',person(r)+' · '+r.topic+' · '+reviewLabel(r)),mk('p',r.title+' · '+new Date(r.submitted_at).toLocaleDateString('ru-RU'),'small'),mk('p',r.body,'builder-body'),mk('p','Ответ ученика: '+responseLabel(r)),mk('p','Ключ: '+r.answer_key),mk('p',r.manually_reviewed?'Решение преподавателя':r.auto_status==='pending'?'Требуется проверка':'Автоматическая проверка','small'));if(r.status==='incorrect'){const hits=window.EasyChemLearning?.theory(r.topic,r.body)||[];if(hits.length)d.append(mk('p','Ученику будет предложена теория: '+hits.map(x=>x.title).join('; '),'small'));}if(r.written_file){appendWrittenReview(d,r);$('reviews').append(d);continue;}if(r.auto_status!=='pending'&&!r.manually_reviewed){$('reviews').append(d);continue;}const comment=mk('textarea');comment.rows=3;comment.maxLength=4000;comment.value=r.comment||'';comment.placeholder='Комментарий преподавателя';comment.setAttribute('aria-label','Комментарий преподавателя');d.append(comment);const actions=mk('div',undefined,'builder-actions');for(const [v,l] of Object.entries(labels)){const b=mk('button',l,'button muted');b.type='button';b.onclick=()=>review(r,v,b,comment.value.trim());actions.append(b);}const save=mk('button','Сохранить комментарий','button muted');save.type='button';save.onclick=()=>review(r,r.status,save,comment.value.trim());actions.append(save);d.append(actions);$('reviews').append(d);}
  if(!list.length)$('reviews').append(mk('p','Нет ответов по выбранному фильтру.','small'));$('page').textContent=(page+1)+' / '+total;$('prev').disabled=page===0;$('next').disabled=page+1>=total;}
 $('queue-search').oninput=()=>{if(queueMode)renderQueue();};$('queue-refresh').onclick=()=>load().catch(e=>notice(e.message));
 for(const id of ['exam','class','period'])$(id).onchange=()=>{chosenTopic=null;page=0;syncStudents();render();};$('student').onchange=()=>{chosenTopic=null;page=0;render();};$('status').onchange=()=>{page=0;renderReviews();};$('prev').onclick=()=>{page--;renderReviews();};$('next').onclick=()=>{page++;renderReviews();};$('refresh').onclick=()=>load().catch(e=>notice(e.message));
