@@ -21,30 +21,20 @@
     <header class="site-header hub-header">
       <a href="/" class="brand" aria-label="Easy-Chem"><img src="/assets/icon.svg" width="43" height="43" alt=""><span>Easy<span class="brand-mark">-Chem</span><small>химия с пониманием</small></span></a>
       <nav class="hub-switchers" aria-label="Переключить раздел">
-        <label>Экзамен <select data-exam-switch aria-label="Экзамен"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label>
+        
         <label>Режим <select data-role-switch aria-label="Роль"><option value="student">Ученик</option><option value="teacher">Преподаватель</option></select></label>
       </nav>
       <button class="install-cta" data-install-app type="button">На телефон</button>
     </header>
     <main>
       <section class="hub-hero" aria-labelledby="teacher-title">
-        <span class="section-kicker">КАБИНЕТ ПРЕПОДАВАТЕЛЯ · <span data-exam-name>ОГЭ</span></span>
+        <span class="section-kicker">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
         <h1 id="teacher-title">Ваше <em>рабочее пространство.</em></h1>
         <p>Одно пространство, чтобы помогать ученикам: подбирать задания, объяснять ошибки и видеть, как растут знания.</p>
         <p class="hub-status-note">Создавайте работы, приглашайте учеников и просматривайте поступившие ответы в рабочем кабинете.</p>
-        <div class="hub-tool-list"><a class="button button-main" id="teacher-account-link" href="/account/?role=teacher&amp;exam=oge">Открыть рабочий кабинет</a><a class="button button-main" href="/teacher/builder.html">Создать работу · черновики</a><a class="button button-main" href="/teacher/builder.html?view=review">На проверку</a><a class="button button-main" href="/teacher/reports.html">Аналитика обучения</a></div>
+        <div class="hub-tool-list"><a class="button button-main" id="teacher-account-link" href="/account/?role=teacher">Открыть рабочий кабинет</a><a class="button button-main" href="/teacher/builder.html">Создать работу · черновики</a><a class="button button-main" href="/teacher/builder.html?view=review">На проверку</a><a class="button button-main" href="/teacher/reports.html">Аналитика обучения</a></div>
       </section>
-      <section class="hub-section" aria-labelledby="teacher-track-title">
-        <div class="hub-section-heading"><div><span class="section-kicker">РАБОЧИЕ ИНСТРУМЕНТЫ</span><h2 id="teacher-track-title">Продолжим работу</h2></div><p>Направление можно поменять в верхней части страницы.</p></div>
-        <div data-exam-panel="oge" class="hub-teacher-workspace">
-          <div><span class="hub-route-badge">ОГЭ · ДЕМО-РЕЖИМ</span><h3>Кабинет преподавателя ОГЭ</h3><p>В прототипе можно посмотреть создание классов, подбор утверждённых заданий, назначения и результаты.</p><a class="button button-main" href="/oge/?mode=teacher">Открыть кабинет ОГЭ</a></div>
-          <div class="hub-tool-list" aria-label="Возможности кабинета ОГЭ"><span>Мои ученики и классы</span><span>Тесты по номерам заданий</span><span>Назначенные работы</span><span>Результаты и ошибки</span></div>
-        </div>
-        <div data-exam-panel="ege" class="hub-teacher-workspace">
-          <div><span class="hub-route-badge">ЕГЭ · ГОТОВИТСЯ</span><h3>Кабинет преподавателя ЕГЭ</h3><p>Здесь будут те же инструменты для преподавателя после подключения утверждённой базы ЕГЭ.</p><span class="hub-card-disabled">Назначения и результаты ЕГЭ ещё не подключены</span></div>
-          <div class="hub-tool-list" aria-label="Планируемые возможности ЕГЭ"><span>Классы и ученики</span><span>Тесты по номерам</span><span>Назначения</span><span>Анализ результатов</span></div>
-        </div>
-      </section>
+      
       <section class="hub-section" aria-labelledby="teacher-link-title">
         <div class="hub-section-heading"><div><span class="section-kicker">ОДНА СИСТЕМА · ДВЕ СТОРОНЫ</span><h2 id="teacher-link-title">Как подключить ученика?</h2></div></div>
         <div class="hub-steps-grid">
@@ -57,15 +47,6 @@
     </main>
     <footer class="hub-footer"><a href="/?choose=1">Изменить первоначальный выбор</a><span>Рабочая версия · Демонстрационные классы и результаты</span></footer>
   </div>
-<script>
-    (() => {
-      const link = document.getElementById('teacher-account-link');
-      const select = document.querySelector('[data-exam-switch]');
-      function sync() { link.href = '/account/?role=teacher&exam=' + (select.value === 'ege' ? 'ege' : 'oge'); }
-      select.addEventListener('change', sync);
-      window.addEventListener('pageshow', sync);
-      window.addEventListener('DOMContentLoaded', sync);
-    })();
-  </script>
+
 </body>
 </html>
