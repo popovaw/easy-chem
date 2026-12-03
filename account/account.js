@@ -7,6 +7,8 @@
   let tab = 'signup', profile = null, loadedUser = null, busy = false;
   const exam = params.get('exam') === 'ege' ? 'ege' : 'oge';
   const role = params.get('role') === 'teacher' ? 'teacher' : 'student';
+  const inviteCode = String(params.get('invite') || '').trim().toUpperCase();
+  const validInvite = /^EC-[A-Z0-9]{10}$/.test(inviteCode) ? inviteCode : '';
   document.querySelector(`input[name="exam"][value="${exam}"]`).checked = true;
   document.querySelector(`input[name="role"][value="${role}"]`).checked = true;
 
@@ -133,6 +135,7 @@
       ? 'Пригласите ученика по коду и подтвердите его заявку. Только после вашего решения кабинеты будут связаны. Реальные назначения пока в разработке.'
       : 'Введите код своего учителя или репетитора. Преподаватель подтвердит заявку. Самостоятельные тренировки остаются личными.','small');
     section.append(help);
+    section.append(actionButton('Обновить список',async()=>{await renderLinks();message('Список обновлён.');}));
     if (profile.role === 'teacher') {
       const invites=await client.from('ec_teacher_invites').select('code,exam_type,expires_at').order('created_at',{ascending:false}).limit(10);
       if (invites.error) throw invites.error;
@@ -146,21 +149,27 @@
       (invites.data||[]).filter(row=>new Date(row.expires_at)>new Date()).forEach(row=>{
         const div=element('div',undefined,'link-row');
         div.append(element('span',row.code+' · '+(row.exam_type==='ege'?'ЕГЭ':'ОГЭ'),'code'));
-        div.append(actionButton('Скопировать',async()=>{await navigator.clipboard.writeText(row.code);message('Код скопирован.')}));
+        div.append(actionButton('Скопировать код',async()=>{await navigator.clipboard.writeText(row.code);message('Код скопирован.')}));
+        div.append(actionButton('Скопировать ссылку для ученика',async()=>{
+          const url=new URL('/account/',location.origin);url.searchParams.set('role','student');url.searchParams.set('exam',row.exam_type);url.searchParams.set('invite',row.code);
+          await navigator.clipboard.writeText(url.href);message('Ссылка скопирована. Передайте её ученику лично.');
+        }));
         section.append(div);
       });
     } else {
       const row=element('div',undefined,'link-row');
-      const input=element('input');input.placeholder='EC-XXXXXXXXXX';input.maxLength=13;input.setAttribute('aria-label','Код приглашения');
+      const input=element('input');input.placeholder='EC-XXXXXXXXXX';input.maxLength=13;input.setAttribute('aria-label','Код приглашения');input.value=validInvite;input.autocomplete='off';input.autocapitalize='characters';
       row.append(input,actionButton('Отправить заявку',async () => {
-        const {data,error}=await client.rpc('ec_redeem_invite',{p_code:input.value});
+        const code=input.value.trim().toUpperCase();
+        if(!/^EC-[A-Z0-9]{10}$/.test(code))throw new Error('Проверьте код: EC- и 10 букв или цифр.');
+        const {data,error}=await client.rpc('ec_redeem_invite',{p_code:code});
         if(error)throw error;
-        message('Заявка отправлена преподавателю '+data+'. Ожидайте подтверждения.');
+        message('Преподаватель: '+data+'. Статус заявки указан ниже.');
         await renderLinks();
       }));
       section.append(row);
     }
-    const links=await client.from('ec_teacher_links').select('teacher_id,student_id,exam_type,teacher_name,student_name,status').order('requested_at',{ascending:false});
+    const links=await client.from('ec_teacher_links').select('teacher_id,student_id,exam_type,teacher_name,student_name,status').eq(profile.role==='teacher'?'teacher_id':'student_id',cloud.user.id).order('requested_at',{ascending:false});
     if(links.error)throw links.error;
     if(!links.data?.length)section.append(element('p','Связанных кабинетов пока нет.','small'));
     for(const link of links.data||[]) {
@@ -170,13 +179,13 @@
         ' · '+(link.status==='accepted'?'Подтверждено':'Ожидает подтверждения')));
       if(profile.role==='teacher'&&link.status==='pending'){
         row.append(actionButton('Подтвердить ученика',async()=>{
-          const {error}=await client.from('ec_teacher_links')
+          const {data,error}=await client.from('ec_teacher_links')
             .update({status:'accepted',accepted_at:new Date().toISOString()})
-            .eq('teacher_id',link.teacher_id).eq('student_id',link.student_id).eq('exam_type',link.exam_type);
-          if(error)throw error;await renderLinks();message('Ученик подтверждён.');
+            .eq('teacher_id',cloud.user.id).eq('student_id',link.student_id).eq('exam_type',link.exam_type).eq('status','pending').select('status');
+          if(error)throw error;if(!data?.length){await renderLinks();throw new Error('Заявка уже изменилась. Список обновлён.');}await renderLinks();message('Ученик подтверждён.');
         }));
       }
-      row.append(actionButton(link.status==='pending'?'Отменить заявку':'Разорвать связь',async()=>{
+      row.append(actionButton(link.status==='pending'?(profile.role==='teacher'?'Отклонить заявку':'Отменить заявку'):'Разорвать связь',async()=>{
         if(!confirm('Удалить '+(link.status==='pending'?'заявку':'связь')+' с '+(name||'участником')+'?'))return;
         const {error}=await client.from('ec_teacher_links').delete()
           .eq('teacher_id',link.teacher_id).eq('student_id',link.student_id).eq('exam_type',link.exam_type);
