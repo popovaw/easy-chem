@@ -130,11 +130,11 @@
     });
   });
   $('backup-button').addEventListener('click',event => run(event.currentTarget,async () => {
-    await cloud.saveCurrent();
-    message('Результаты, которые есть на этом устройстве, отправлены в ваш аккаунт.');
+    const result=await cloud.saveCurrent();
+    message(result.saved?'Сохранено разделов: '+result.saved+'.':'На этом устройстве пока нет результатов для отправки.');
   }));
   $('restore-button').addEventListener('click',event => {
-    if (!confirm('Это заменит локальный прогресс сохранёнными в облаке данными. Продолжить?')) return;
+    if (!confirm('Восстановить облачную копию? Текущий локальный прогресс будет заменён; перед заменой на этом устройстве сохраняется резервная копия. Если есть неотправленные ответы, сначала сохраните их.')) return;
     run(event.currentTarget,async () => {
       const result = await cloud.restore({replace:true});
       message('Восстановлено разделов: '+result.restored+'. Страница обновится.');
@@ -142,6 +142,7 @@
     });
   });
   $('signout-button').addEventListener('click',event => run(event.currentTarget,async () => {
+    if(cloud.pendingSync?.().length&&!confirm('Есть ещё не отправленные в облако результаты. Они останутся на этом устройстве и будут повторно отправлены после входа в тот же аккаунт. Выйти?'))return;
     await cloud.signOut();
     profile=null;loadedUser=null;
     show('auth-view');
