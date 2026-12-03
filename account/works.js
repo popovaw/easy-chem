@@ -45,7 +45,7 @@ function renderList(){
 }
 async function open(w,done){
  if(!valid())return;const draftOwner=uid;active=w.id;$('list').hidden=true;const root=$('work');root.hidden=false;root.replaceChildren();
- root.append(mk('h2',w.title),mk('p',done?'Работа отправлена. Здесь твои ответы.':(w.mode==='control'?'Результаты появятся после проверки преподавателем.':'После отправки появится предварительный разбор однозначных ответов.'),'small'));
+ root.append(mk('h2',w.title),mk('p',done?'Работа отправлена. Здесь твои ответы.':(w.mode==='control'?'Тестовые результаты появятся после отправки. Письменная часть — после проверки преподавателем.':'После отправки появится предварительный разбор однозначных ответов.'),'small'));
  const saved=done?{}:readDraft(draftOwner,w);if(done)removeDraft(draftOwner,w.id);
  const inputs=[];const draftHint=mk('p',Object.values(saved).some(Boolean)?'Восстановлены неотправленные ответы с этой вкладки.':'Ответы сохраняются в этой вкладке до отправки.','small');if(!done)root.append(draftHint);
  const feedback=mk('div');feedback.setAttribute('role','status');if(done){feedback.textContent='Загружаем результат…';root.append(feedback);}
@@ -59,7 +59,7 @@ async function open(w,done){
  if(data.state==='waiting')feedback.append(mk('p','Ожидает проверки преподавателем.'));
  else if(['published','provisional'].includes(data.state)){
  const items=data.items||[],s=resultSummary(items,w.questions),published=data.state==='published';
- feedback.append(mk('h3',published?'Работа проверена!':'Предварительный результат'),mk('p','Ты сделал ещё один шаг к своей цели!'),mk('p','Верно: '+s.correct+' из '+(s.correct+s.incorrect)+' проверенных.'+(s.pending?' Ожидают проверки: '+s.pending+'.':'')+(s.excluded?' Не учитываются: '+s.excluded+'.':'')));
+ feedback.append(mk('h3',published?(data.automatic?'Работа проверена автоматически!':'Работа проверена!'):'Предварительный результат'),mk('p','Ты сделал ещё один шаг к своей цели!'),mk('p','Верно: '+s.correct+' из '+(s.correct+s.incorrect)+' проверенных.'+(s.pending?' Ожидают проверки: '+s.pending+'.':'')+(s.excluded?' Не учитываются: '+s.excluded+'.':'')));
  if(s.topics.length){
   const overview=mk('section',undefined,'builder-item');overview.append(mk('h3','Что стоит повторить'));
   for(const t of s.topics){const row=mk('div',undefined,'builder-item');row.append(mk('strong',t.topic),mk('p','Ошибок: '+t.errors,'small'));overview.append(row);}
