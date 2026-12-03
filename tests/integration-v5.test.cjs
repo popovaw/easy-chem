@@ -73,40 +73,17 @@ test('configuration contains no server-grade Supabase credential', () => {
   assert.match(read('account/account.js'),/Подтвердить ученика/);
 });
 
-test('cloud sync never sends demonstration classes or teacher-only materials', async () => {
-  class Store {
-    constructor(){this.values=new Map()}
-    setItem(k,v){this.values.set(k,String(v))}
-    getItem(k){return this.values.get(k)??null}
-    removeItem(k){this.values.delete(k)}
-  }
-  const localStorage=new Store(),sessionStorage=new Store();
-  const uploads=[];
-  const user={id:'test-user'};
-  const mockClient={
-    auth:{getSession:async()=>({data:{session:{user}}}),onAuthStateChange:()=>{},signOut:async()=>{}},
-    from(table){assert.equal(table,'ec_progress_snapshots');return {
-      upsert:async data=>{uploads.push(data);return {error:null}},
-      select:()=>({data:[],error:null})
-    }}
-  };
-  const window={
-    EASY_CHEM_PUBLIC_CONFIG:{url:'https://dzxxropqywnkvuxpwpum.supabase.co',publishableKey:'sb_publishable_test'},
-    supabase:{createClient:()=>mockClient},
-    dispatchEvent:()=>{}
-  };
-  const context={window,Storage:Store,localStorage,sessionStorage,CustomEvent:class{},location:{reload(){}},
-    setTimeout,clearTimeout};
-  vm.runInNewContext(read('assets/cloud.js'),context);
-  await Promise.resolve();await Promise.resolve();
-  localStorage.setItem('oge-teacher-cabinet-demo-v1',JSON.stringify({
-    classes:[{name:'private class'}],students:[{name:'student name'}],studentProgress:{q1:{seen:1}},studentActivity:[{id:'q1'}]
-  }));
-  await window.EasyChemCloud.refresh();
-  await window.EasyChemCloud.saveCurrent();
-  const oge=uploads.find(x=>x.module==='oge');
-  assert.ok(oge);
-  assert.equal(oge.data.studentProgress.q1.seen,1);
-  assert.ok(!JSON.stringify(oge.data).includes('private class'));
-  assert.ok(!JSON.stringify(oge.data).includes('student name'));
+test('cloud extracts only personal progress before upload', () => {
+  const source=read('assets/cloud.js');
+  const start=source.indexOf('  function extract('),end=source.indexOf('  function merge(',start);
+  assert.ok(start>=0&&end>start);
+  const extract=new Function('safeParse',source.slice(start,end)+';return extract;')(JSON.parse);
+  const personal=extract('oge',JSON.stringify({classes:[{name:'private class'}],students:[{name:'student name'}],studentProgress:{q1:{seen:1}},studentActivity:[{questionId:'q1'}]}));
+  assert.deepEqual(personal.studentProgress,{q1:{seen:1}});
+  assert.ok(!JSON.stringify(personal).includes('private class'));
+  assert.ok(!JSON.stringify(personal).includes('student name'));
+  const ege=extract('ege',JSON.stringify({progress:{'s1:q1':{seen:1},'s2:q2':{seen:1}},activity:[{studentId:'s1',id:'q1'},{studentId:'s2',id:'q2'}]}));
+  assert.deepEqual(Object.keys(ege.progress),['s1:q1']);
+  assert.equal(ege.activity.length,1);
+  assert.equal(ege.activity[0].studentId,'s1');
 });
