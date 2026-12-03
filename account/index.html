@@ -44,7 +44,17 @@
           <label>Пароль<input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required><small>Не меньше 8 символов. Не сообщай пароль даже преподавателю.</small></label>
           <button class="button primary" type="submit" id="submit-auth">Зарегистрироваться</button>
         </form>
+        <button class="text-button" type="button" id="forgot-password" hidden>Забыли пароль?</button>
         <p class="small">Если придёт письмо, подтвердите адрес. Мы не отключаем подтверждение почты ради удобства.</p>
+      </div>
+      <div id="recovery-view" hidden>
+        <h2>Придумайте новый пароль</h2>
+        <form id="recovery-form">
+          <label>Новый пароль<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>Повторите пароль<input id="repeat-password" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button class="button primary" type="submit">Сохранить новый пароль</button>
+        </form>
+        <button class="text-button" type="button" id="cancel-recovery">Отмена и выход</button>
       </div>
       <div id="profile-view" hidden>
         <span class="eyebrow">АККАУНТ ПОДКЛЮЧЁН</span><h2 id="greeting">С возвращением!</h2>
