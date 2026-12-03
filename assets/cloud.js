@@ -103,10 +103,12 @@
 
   async function restore({replace = false} = {}) {
     if (!client || !user) return {restored:0, skipped:0};
+    const owner=user.id;
     loading = true; emit();
     try {
-      const {data, error} = await client.from('ec_progress_snapshots').select('module,data');
+      const {data, error} = await client.from('ec_progress_snapshots').select('module,data').eq('user_id',owner);
       if (error) throw error;
+      if(user?.id!==owner||passwordRecovery)return {restored:0,skipped:0};
       let restored = 0, skipped = 0;
       ignoreChanges = true;
       try {
@@ -152,7 +154,7 @@
       if (user && !passwordRecovery) {
         const result = await restore();
         // Modules read localStorage once at startup; reload only after a real restore.
-        if (result.restored && !location.pathname.startsWith('/account/') && !sessionStorage.getItem('ec-cloud-restored-once')) {
+        if (result.restored && !location.pathname.startsWith('/account/') && new URLSearchParams(location.search).get('practice')!=='new' && !sessionStorage.getItem('ec-cloud-restored-once')) {
           sessionStorage.setItem('ec-cloud-restored-once','1');
           location.reload();
         }
@@ -163,6 +165,72 @@
   }
   const practiceBusy=new Set();
   function practiceQueue(uid){return 'ec-practice-queue-v1:'+uid;}
+function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
+  const normalize=t=>String(t||'').normalize('NFKC').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
+  const seen=new Set(seenIds.map(String)), known=new Set(seenTopics.map(normalize));
+  const groups=new Map();
+  for(const q of bank){if(!q||q.id==null)continue;const topic=normalize(q.topic);if(seen.has(String(q.id))&&topic)known.add(topic);}
+  for(const q of bank){
+    if(!q||q.id==null||seen.has(String(q.id)))continue;
+    const topic=normalize(q.topic),line=String(q.exam_task_no??q.exam??'');
+    if(!topic||['без темы','тема требует проверки','свое задание'].includes(topic))continue;
+    const key=JSON.stringify([topic,line]);
+    if(!groups.has(key))groups.set(key,{topic:q.topic,line,unseenTopic:!known.has(topic),ids:[]});
+    const group=groups.get(key);if(!group.ids.includes(String(q.id)))group.ids.push(String(q.id));
+  }
+  const sorted=[...groups.values()].sort((a,b)=>Number(b.unseenTopic)-Number(a.unseenTopic)||(Number(a.line)||999)-(Number(b.line)||999)||b.ids.length-a.ids.length||String(a.topic).localeCompare(String(b.topic),'ru'));
+  const first=sorted[0];return first?{...first,ids:first.ids.sort().slice(0,limit)}:null;
+}
+  function snapshotSeen(exam,data){
+  const ids=new Set(),topics=new Set();
+  if(!data||typeof data!=='object')return {ids:[],topics:[]};
+  const progress=exam==='oge'?data.studentProgress:data.progress;
+  for(const [key,p] of Object.entries(progress||{})){
+    if(exam==='ege'&&!key.startsWith('s1:'))continue;
+    ids.add(exam==='oge'?key:key.slice(3));if(p?.topic)topics.add(String(p.topic));
+  }
+  for(const a of (exam==='oge'?data.studentActivity:data.activity)||[]){
+    if(exam==='ege'&&a.studentId!=='s1')continue;
+    const id=exam==='oge'?a.questionId:a.id;
+    if(id!=null)ids.add(String(id));if(a.topic)topics.add(String(a.topic));
+  }
+  return {ids:[...ids],topics:[...topics]};
+}
+  async function newPracticeHistory(exam){
+    if(!['oge','ege'].includes(exam))throw Error('Unknown exam');
+    await startup;
+    if(passwordRecovery)throw Error('Account recovery');
+    if(client){
+      const session=await client.auth.getSession();
+      if(session.error)throw session.error;
+      if((session.data.session?.user?.id||null)!==(user?.id||null))throw Error('Account changed');
+    }
+    const uid=user?.id||null;
+    const guard=()=>{if((user?.id||null)!==uid||passwordRecovery||(localStorage.getItem('ec_progress_local_owner')||null)!==uid)throw Error('Account changed');};
+    guard();
+    const local=snapshotSeen(exam,extract(exam,localStorage.getItem(KEY_BY_MODULE[exam])));
+    const ids=new Set(local.ids),topics=new Set(local.topics);
+    const add=values=>{for(const v of values.ids)ids.add(v);for(const v of values.topics)topics.add(v);};
+    if(uid){
+      const collect=()=>{const pending=safeParse(localStorage.getItem(practiceQueue(uid)))||[];for(const e of pending)if(e.student_id===uid&&e.exam_type===exam){ids.add(String(e.question_id));topics.add(String(e.topic||''));}};
+      collect();
+      const snap=await client.from('ec_progress_snapshots').select('data').eq('user_id',uid).eq('module',exam).maybeSingle();
+      guard();if(snap.error)throw snap.error;add(snapshotSeen(exam,snap.data?.data));
+      let cursor=null;
+      for(;;){
+        let query=client.from('ec_practice_events').select('event_id,question_id,topic').eq('student_id',uid).eq('exam_type',exam).order('event_id',{ascending:true}).limit(500);
+        if(cursor!==null)query=query.gt('event_id',cursor);
+        const {data,error}=await query;guard();if(error)throw error;
+        if(!data?.length)break;
+        for(const e of data){ids.add(String(e.question_id));topics.add(String(e.topic||''));}
+        const next=data[data.length-1].event_id;if(next===cursor)throw Error('History pagination stalled');cursor=next;
+      }
+      collect();
+    }
+    guard();add(snapshotSeen(exam,extract(exam,localStorage.getItem(KEY_BY_MODULE[exam]))));
+    return {ids:[...ids],topics:[...topics],owner:uid,cloud:!!uid};
+  }
+
   async function flushPractice(){
     const uid=user?.id;if(!uid||!client||passwordRecovery||practiceBusy.has(uid))return;
     practiceBusy.add(uid);
@@ -194,7 +262,7 @@
     configured, client, get user(){return user;}, get passwordRecovery(){return passwordRecovery;},
     onChange(fn){listeners.add(fn); fn({user,configured,loading}); return ()=>listeners.delete(fn);},
     async refresh(){const {data,error}=await client.auth.getSession();if(error)throw error;user=data.session?.user||null;bindOwner(user?.id||null);emit();return user;},
-    restore,saveCurrent,getProfile,updateProfile,recordPractice,flushPractice,
+    restore,saveCurrent,getProfile,updateProfile,recordPractice,flushPractice,newPracticeHistory,chooseNewPractice,
     async signOut(){if(!client)return;const {error}=await client.auth.signOut();if(error)throw error;passwordRecovery=false;user=null;bindOwner(null);emit();sessionStorage.removeItem('ec-cloud-restored-once');},
     moduleKeys:KEY_BY_MODULE
   };
@@ -204,5 +272,6 @@
     flushPractice().catch(()=>{});
     for(const module of dirty) persist(module).catch(()=>{});
   });
-  initialize().then(()=>flushPractice()).catch(()=>{});
+  const startup=initialize();
+  startup.then(()=>flushPractice()).catch(()=>{});
 })();
