@@ -57,16 +57,17 @@
         <button class="text-button" type="button" id="cancel-recovery">Отмена и выход</button>
       </div>
       <div id="profile-view" hidden>
+        <nav id="teacher-nav" class="teacher-nav" aria-label="Рабочее пространство" hidden><a class="button primary" href="/teacher/builder.html?view=review">На проверку</a><a class="button muted" href="/teacher/builder.html">Создать работу</a><a class="button muted" href="#link-section">Ученики и классы</a><a class="button muted" href="/teacher/reports.html">Аналитика</a><a class="button muted" href="#profile-settings">Настройки</a></nav>
         <span class="eyebrow">АККАУНТ ПОДКЛЮЧЁН</span><h2 id="greeting">С возвращением!</h2>
         <p class="small" id="account-email"></p>
-        <form id="profile-form">
+        <details id="profile-settings" open><summary>Настройки профиля</summary><form id="profile-form">
           <label>Имя<input name="full_name" id="profile-name" maxlength="100" required></label>
           <label>Мой экзамен<select id="profile-exam" name="target_exam"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label>
           <label>Моя роль<select id="profile-role" name="role"><option value="student">Ученик</option><option value="teacher">Преподаватель / репетитор</option></select></label>
           <button type="submit" class="button muted">Сохранить профиль</button>
-        </form>
-        <div class="section" id="link-section"></div><div class="section"><a class="button muted" href="/account/practice.html">Моя динамика самостоятельной подготовки</a><a id="student-works-link" class="button primary" href="/account/works.html" hidden>Задания учителя</a><a id="teacher-builder-link" class="button primary" href="/teacher/builder.html" hidden>Конструктор работ преподавателя</a></div>
-        <div class="section"><h3>Мой прогресс в облаке</h3><p class="small">При ответах прогресс сохраняется автоматически, когда вы вошли в аккаунт и есть интернет. При первом подключении старые результаты можно перенести отдельно.</p>
+        </form></details>
+        <div class="section" id="link-section"></div><div class="section" id="personal-tools"><a class="button muted" href="/account/practice.html">Моя динамика самостоятельной подготовки</a><a id="student-works-link" class="button primary" href="/account/works.html" hidden>Задания учителя</a><a id="teacher-builder-link" class="button primary" href="/teacher/builder.html" hidden>Конструктор работ преподавателя</a></div>
+        <div class="section" id="cloud-tools"><h3>Мой прогресс в облаке</h3><p class="small">При ответах прогресс сохраняется автоматически, когда вы вошли в аккаунт и есть интернет. При первом подключении старые результаты можно перенести отдельно.</p>
           <button class="button" type="button" id="backup-button">Сохранить результаты с этого устройства</button>
           <button class="button muted" type="button" id="restore-button">Восстановить из облака</button></div>
         <a class="button primary" id="continue-link" href="/oge/">Продолжить учёбу</a>
