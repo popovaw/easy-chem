@@ -30,5 +30,41 @@ function attach(field,container){
  }
  container.append(bar,hint);
 }
-root.EasyChemAnswerTools=Object.freeze({attach,changeText});
+
+function parseChoices(body){
+ const lines=String(body||'').replace(/\r/g,'').split('\n');
+ const first=lines.findIndex(l=>/^\s*1[.)](?:\s|$)/.test(l));
+ if(first<0)return null;
+ const stem=lines.slice(0,first).join('\n').trim();
+ const count=stem.match(/(?:выберите|укажите|определите)\s+(один|одно|одну|два|две|три|четыре|пять|[1-5])\s/i);
+ if(!count||/соответств|последовательност|порядке/i.test(stem))return null;
+ const required=({один:1,одно:1,одну:1,два:2,две:2,три:3,четыре:4,пять:5})[count[1].toLowerCase()]||Number(count[1]);
+ const items=[],tail=[];
+ for(const line of lines.slice(first)){
+  if(tail.length||/^\s*(запишите|в ответе|ответ запишите|укажите номера)/i.test(line)){tail.push(line);continue;}
+  const m=line.match(/^\s*([1-9])[.)]\s*(.*)$/);
+  if(m)items.push({number:m[1],text:m[2]});
+  else if(items.length)items[items.length-1].text+=' '+line.trim();
+ }
+ if(items.length<2||required>=items.length||items.some((v,i)=>Number(v.number)!==i+1||!v.text.trim()||/\s[1-9][.)]\s/.test(v.text)))return null;
+ return {stem,items,required,tail:tail.join('\n')};
+}
+function attachStudent(field,box,bodyNode,q){
+ const parsed=parseChoices(q.body);
+ if(!parsed||q.answerMode==='manual'||q.answerMode==='ordered'){
+  field.rows=1;field.placeholder='Введи ответ';return;
+ }
+ const selected=new Set(String(field.value||'').split('').filter(v=>parsed.items.some(x=>x.number===v)));
+ if(selected.size>parsed.required)selected.clear();
+ bodyNode.textContent=parsed.stem;
+ field.hidden=true;field.style.display='none';
+ const group=document.createElement('div');group.setAttribute('role','group');group.setAttribute('aria-label','Варианты ответа');group.style.cssText='display:grid;gap:8px;margin:12px 0';
+ const status=document.createElement('p');status.setAttribute('aria-live','polite');
+ const buttons=[];
+ function render(){for(const [n,b] of buttons){const on=selected.has(n);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#eee6fc':'#fff';b.style.borderColor=on?'#6845b6':'#d9cdea';}status.textContent='Выбрано: '+selected.size+' из '+parsed.required;}
+ for(const item of parsed.items){const b=document.createElement('button');b.type='button';b.className='button muted';b.style.cssText='width:100%;text-align:left;white-space:normal;line-height:1.5;padding:12px;border:1px solid #d9cdea;border-radius:12px;color:#252137';b.textContent=item.number+') '+item.text.trim();b.onclick=()=>{if(selected.has(item.number))selected.delete(item.number);else if(parsed.required===1){selected.clear();selected.add(item.number);}else if(selected.size<parsed.required)selected.add(item.number);else return;field.value=[...selected].sort().join('');render();field.dispatchEvent(new Event('input',{bubbles:true}));};buttons.push([item.number,b]);group.append(b);}
+ const reset=document.createElement('button');reset.type='button';reset.className='button muted';reset.textContent='Сбросить выбор';reset.onclick=()=>{selected.clear();field.value='';render();field.dispatchEvent(new Event('input',{bubbles:true}));};
+ box.append(group);if(parsed.tail){const tail=document.createElement('p');tail.textContent=parsed.tail;box.append(tail);}box.append(status,reset);render();
+}
+root.EasyChemAnswerTools=Object.freeze({attach,changeText,parseChoices,attachStudent});
 })(typeof window!=='undefined'?window:globalThis);
