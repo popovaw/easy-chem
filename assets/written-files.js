@@ -29,7 +29,7 @@ async function list(client,student,work){
 }
 let previewUrls=new Set();
 function resetPreviews(){for(const url of previewUrls)URL.revokeObjectURL(url);previewUrls.clear();}
-function appendViewer(parent,client,student,work,id,isCurrent=()=>true){
+function appendViewer(parent,client,student,work,id,isCurrent=()=>true,onLoaded=()=>{}){
  const button=document.createElement('button');button.type='button';button.className='button muted';button.textContent='Открыть решение';
  const area=document.createElement('div');area.setAttribute('role','status');parent.append(button,area);
  button.onclick=async()=>{
@@ -42,7 +42,7 @@ function appendViewer(parent,client,student,work,id,isCurrent=()=>true){
    if(!isCurrent()||!parent.isConnected)return;
    const url=URL.createObjectURL(new Blob([data],{type}));previewUrls.add(url);area.replaceChildren();
    if(type.startsWith('image/')){const img=document.createElement('img');img.src=url;img.alt='Письменное решение';img.style.cssText='max-width:100%;max-height:65vh;object-fit:contain;display:block';area.append(img);}
-   const a=document.createElement('a');a.href=url;a.download='reshenie-'+id+'.'+types[type];a.textContent=type==='application/pdf'?'Скачать PDF для просмотра':'Скачать изображение';a.className='button muted';area.append(a);button.hidden=true;
+   const a=document.createElement('a');a.href=url;a.download='reshenie-'+id+'.'+types[type];a.textContent=type==='application/pdf'?'Скачать PDF для просмотра':'Скачать изображение';a.className='button muted';area.append(a);button.hidden=true;onLoaded();
   }catch(e){if(isCurrent()&&parent.isConnected)area.textContent=e.message||'Не удалось открыть файл.';}
   finally{button.disabled=false;}
  };
