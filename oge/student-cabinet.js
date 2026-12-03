@@ -61,6 +61,7 @@ window.OGE_STUDENT_CABINET = (() => {
       const p=progress[q.id];
       if(mode==="mistakes") return p && p.mistakes && !p.lastCorrect ? 0 : 100;
       if(mode==="repeat") return p && p.dueAt<=now ? 0 : 100;
+      if(mode==="new") return p ? 100 : 0;
       if(p && p.dueAt<=now) return 0;
       if(!p) return 1;
       if(p.mistakes && !p.lastCorrect) return 2;
