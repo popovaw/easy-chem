@@ -172,40 +172,45 @@
     section.replaceChildren();
     section.append(element('h3',profile.role === 'teacher'?'Мои ученики':'Мои преподаватели и репетиторы'));
     const help = element('p',profile.role === 'teacher'
-      ? 'Пригласите ученика по коду и подтвердите его заявку. Только после вашего решения кабинеты будут связаны. '
+      ? 'Создайте одно приглашение для ОГЭ и ЕГЭ. Ученик сам выбирает направление подготовки, а вы подтверждаете заявку.'
       : 'Введите код своего учителя или репетитора. Преподаватель подтвердит заявку. Самостоятельные тренировки остаются личными.','small');
     section.append(help);
     section.append(actionButton('Обновить список',async()=>{await renderLinks();message('Список обновлён.');}));
     if (profile.role === 'teacher') {
       const invites=await client.from('ec_teacher_invites').select('code,exam_type,expires_at').order('created_at',{ascending:false}).limit(10);
       if (invites.error) throw invites.error;
-      const inviteExam=examSelect('oge');
       const inviteRow=element('div',undefined,'link-row');
-      inviteRow.append(inviteExam,actionButton('Создать код для ученика',async () => {
+      inviteRow.append(actionButton('Создать приглашение',async () => {
         const bytes=crypto.getRandomValues(new Uint8Array(10));
         const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         const code='EC-'+Array.from(bytes,n=>alphabet[n%alphabet.length]).join('');
-        const {error}=await client.from('ec_teacher_invites').insert({code,teacher_id:cloud.user.id,exam_type:inviteExam.value});
-        if(error)throw error;await renderLinks();message('Код создан. Передайте его ученику лично.');
+        const {error}=await client.from('ec_teacher_invites').insert({code,teacher_id:cloud.user.id,exam_type:'any'});
+        if(error)throw error;await renderLinks();message('Приглашение создано. Скопируйте ссылку или код.');
       }));section.append(inviteRow);
       (invites.data||[]).filter(row=>new Date(row.expires_at)>new Date()).forEach(row=>{
         const div=element('div',undefined,'link-row');
-        div.append(element('span',row.code+' · '+(row.exam_type==='ege'?'ЕГЭ':'ОГЭ'),'code'));
+        div.append(element('span',row.code+' · '+(row.exam_type==='any'?'Любой экзамен':examName(row.exam_type)),'code'));
         div.append(actionButton('Скопировать код',async()=>{await navigator.clipboard.writeText(row.code);message('Код скопирован.')}));
         div.append(actionButton('Скопировать ссылку для ученика',async()=>{
-          const url=new URL('/account/',location.origin);url.searchParams.set('role','student');url.searchParams.set('exam',row.exam_type);url.searchParams.set('invite',row.code);
+          const url=new URL('/account/',location.origin);url.searchParams.set('role','student');if(row.exam_type!=='any')url.searchParams.set('exam',row.exam_type);url.searchParams.set('invite',row.code);
           await navigator.clipboard.writeText(url.href);message('Ссылка скопирована. Передайте её ученику лично.');
         }));
+        div.append(actionButton('Отозвать приглашение',async()=>{if(!confirm('Отозвать эту ссылку? Уже подтверждённые связи сохранятся.'))return;const {error}=await client.from('ec_teacher_invites').delete().eq('code',row.code).eq('teacher_id',cloud.user.id);if(error)throw error;await renderLinks();message('Приглашение отозвано.');}));
         section.append(div);
       });
     } else {
       const row=element('div',undefined,'link-row');
       const input=element('input');input.placeholder='EC-XXXXXXXXXX';input.maxLength=13;input.setAttribute('aria-label','Код приглашения');input.value=validInvite || (/^EC-[A-Z0-9]{10}$/.test(cloud.user?.user_metadata?.invite_code||'') ? cloud.user.user_metadata.invite_code : '');input.autocomplete='off';input.autocapitalize='characters';
-      row.append(input,actionButton('Отправить заявку',async () => {
+      const examLabel=element('label','Направление подготовки');const chosenExam=examSelect(profile.target_exam);examLabel.append(chosenExam);
+      row.append(input,examLabel,actionButton('Отправить заявку',async () => {
         const code=input.value.trim().toUpperCase();
         if(!/^EC-[A-Z0-9]{10}$/.test(code))throw new Error('Проверьте код: EC- и 10 букв или цифр.');
+        if(!confirm('Отправить преподавателю заявку с вашим именем? Самостоятельная подготовка останется личной.'))return;
+        const requestOwner=cloud.user?.id;if(!requestOwner||profile.role!=='student')throw new Error('Войдите как ученик.');
+        if(chosenExam.value!==profile.target_exam){await cloud.updateProfile({full_name:profile.full_name,role:'student',target_exam:chosenExam.value});profile=await cloud.getProfile();if(cloud.user?.id!==requestOwner||profile?.role!=='student')return;$('profile-exam').value=profile.target_exam;$('continue-link').href=profile.target_exam==='ege'?'/ege/':'/oge/?mode=student';try{localStorage.setItem('easy-chem-entry-preference-v1',JSON.stringify({role:'student',exam:profile.target_exam}));}catch(_){} }
         const {data,error}=await client.rpc('ec_redeem_invite',{p_code:code});
         if(error)throw error;
+        if(cloud.user?.id!==requestOwner)return;
         message('Преподаватель: '+data+'. Статус заявки указан ниже.');
         await renderLinks();
       }));
