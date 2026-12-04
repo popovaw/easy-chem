@@ -368,7 +368,20 @@ function chooseNewPractice(bank,seenIds=[],seenTopics=[],limit=5){
   window.EasyChemCloud = {
     configured, client, get user(){return user;}, get passwordRecovery(){return passwordRecovery;},
     onChange(fn){listeners.add(fn); fn({user,configured,loading}); return ()=>listeners.delete(fn);},
-    async refresh(){const {data,error}=await client.auth.getSession();if(error)throw error;user=data.session?.user||null;bindOwner(user?.id||null);emit();return user;},
+    async refresh({restoreProgress=false}={}){
+      if(!client)return null;
+      const {data,error}=await client.auth.getSession();if(error)throw error;
+      user=data.session?.user||null;bindOwner(user?.id||null);emit();
+      const owner=user?.id;
+      if(restoreProgress&&owner&&!passwordRecovery){
+        try{
+          if(!currentOwner(owner))throw Error('Аккаунт изменился. Обновите кабинет.');
+          await restore();
+          if(currentOwner(owner)){for(const module of pendingModules(owner))persist(module).catch(()=>{});flushPractice().catch(e=>syncError(e.message));}
+        }catch(e){syncError('Не удалось восстановить облачный прогресс: '+e.message);}
+      }
+      return user;
+    },
     restore,saveCurrent,getProfile,updateProfile,recordPractice,flushPractice,newPracticeHistory,chooseNewPractice,
     pendingSync(){if(!user||!currentOwner(user.id))return [];const modules=pendingModules(user.id);if((safeParse(localStorage.getItem(practiceQueue(user.id)))||[]).length)modules.push('practice');return modules;},
     async signOut(){if(!client)return;const {error}=await client.auth.signOut();if(error)throw error;passwordRecovery=false;user=null;bindOwner(null);emit();sessionStorage.removeItem('ec-cloud-restored-once');},
