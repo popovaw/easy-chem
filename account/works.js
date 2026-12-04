@@ -11,15 +11,20 @@ function draftAnswers(questions,raw){
  return Object.fromEntries(questions.map(q=>[String(q.id),typeof parsed[q.id]==='string'?parsed[q.id].slice(0,8000):'']));
 }
 function resultSummary(items,questions){
- const result={correct:0,incorrect:0,pending:0,excluded:0,topics:[]},groups=new Map(),byId=new Map(questions.map(q=>[String(q.id),q])),seen=new Set();
+ const result={correct:0,incorrect:0,pending:0,excluded:0,partial:0,earned:0,max:0,unscored:0,topics:[]},groups=new Map(),byId=new Map(questions.map(q=>[String(q.id),q])),seen=new Set();
  for(const i of items){
   const id=String(i.id);if(seen.has(id)||!byId.has(id))continue;seen.add(id);
   const status=['correct','incorrect','pending','excluded'].includes(i.status)?i.status:'pending';
   result[status]++;
+  if(status!=='excluded'){
+   if(Number.isInteger(i.max_points)&&i.max_points>0&&Number.isInteger(i.earned_points)&&i.earned_points>=0&&i.earned_points<=i.max_points&&status!=='pending'){result.max+=i.max_points;result.earned+=i.earned_points;if(i.earned_points>0&&i.earned_points<i.max_points)result.partial++;}
+   else result.unscored++;
+  }
   if(status!=='incorrect')continue;
   const q=byId.get(id),topic=String(i.topic||'Без темы'),line=String(q.line||''),key=JSON.stringify([topic,line]);
   const group=groups.get(key)||{topic,line,errors:0,body:q.body||''};group.errors++;groups.set(key,group);
  }
+ result.unscored+=questions.length-seen.size;
  result.topics=[...groups.values()].sort((a,b)=>b.errors-a.errors||a.topic.localeCompare(b.topic,'ru'));
  return result;
 }
@@ -46,7 +51,7 @@ function renderList(){
 }
 async function open(w,done){
  if(!valid())return;const draftOwner=uid;active=w.id;$('list').hidden=true;const root=$('work');root.hidden=false;root.replaceChildren();
- root.append(mk('h2',w.title),mk('p',done?'Работа отправлена. Здесь твои ответы.':(w.mode==='control'?'Тестовые результаты появятся после отправки. Письменная часть — после проверки преподавателем.':'После отправки появится предварительный разбор однозначных ответов.'),'small'));
+ root.append(mk('h2',w.title),mk('p',done?'Работа отправлена. Здесь твои ответы.':(w.mode==='control'?'Если работа содержит только тесты, результат появится после отправки. При наличии письменных решений дождись проверки преподавателем.':'После отправки появится предварительный разбор однозначных ответов.'),'small'));
  const saved=done?{}:readDraft(draftOwner,w);if(done)removeDraft(draftOwner,w.id);
  const inputs=[],writtenControls=[],files=window.EasyChemWrittenFiles;let fileBusy=0,fileListOK=true;const current=()=>valid()&&uid===draftOwner&&active===w.id&&root.contains(draftHint);const draftHint=mk('p',Object.values(saved).some(Boolean)?'Восстановлены неотправленные ответы с этой вкладки.':'Ответы сохраняются в этой вкладке до отправки.','small');if(!done)root.append(draftHint);
  const feedback=mk('div');feedback.setAttribute('role','status');if(done){feedback.textContent='Загружаем результат…';root.append(feedback);}
@@ -80,13 +85,14 @@ async function open(w,done){
  else if(['published','provisional'].includes(data.state)){
  const items=data.items||[],s=resultSummary(items,w.questions),published=data.state==='published';
  feedback.append(mk('h3',published?(data.automatic?'Работа проверена автоматически!':'Работа проверена!'):'Предварительный результат'),mk('p','Ты сделал ещё один шаг к своей цели!'),mk('p','Верно: '+s.correct+' из '+(s.correct+s.incorrect)+' проверенных.'+(s.pending?' Ожидают проверки: '+s.pending+'.':'')+(s.excluded?' Не учитываются: '+s.excluded+'.':'')));
+ if(s.max>0)feedback.append(mk('h3','Баллы за задания: '+s.earned+' / '+s.max),mk('p',(s.partial?'Частично верно: '+s.partial+'. ':'')+(s.unscored?'Без рассчитанного балла или ещё на проверке: '+s.unscored+'. ':'')+'Учебная шкала; не переводится автоматически в экзаменационный результат.','small'));
  if(s.topics.length){
   const overview=mk('section',undefined,'builder-item');overview.append(mk('h3','Что стоит повторить'));
   for(const t of s.topics){const row=mk('div',undefined,'builder-item');row.append(mk('strong',t.topic),mk('p','Ошибок: '+t.errors,'small'));overview.append(row);}
   feedback.append(overview);
  }
  const breakdown=mk('details');breakdown.append(mk('summary','Посмотреть разбор заданий'));feedback.append(breakdown);
- for(const item of items){const part=mk('div',undefined,'builder-item'),q=w.questions.find(q=>q.id===item.id),labels={correct:'Верно',incorrect:'Стоит повторить',pending:'Ожидает проверки',excluded:'Не учитывается'};part.append(mk('strong',labels[item.status]||'Ожидает проверки'),mk('p',q?.body||'Задание','builder-body'),mk('p','Твой ответ: '+(item.response===files?.MARKER?'Прикреплён письменный файл':item.response||'Нет ответа')));if(Number.isInteger(item.max_points))part.append(mk('p','Первичный балл: '+(item.earned_points??'ожидает проверки')+' / '+item.max_points));if(item.answer_key!==null&&item.answer_key!==undefined)part.append(mk('p','Ответ: '+item.answer_key));if(item.comment)part.append(mk('p','Комментарий преподавателя: '+item.comment));if(item.status==='incorrect')window.EasyChemLearning?.append(part,{exam:w.exam_type,topic:item.topic,body:q?.body||'',line:q?.line||''});breakdown.append(part);}
+ for(const item of items){const part=mk('div',undefined,'builder-item'),q=w.questions.find(q=>q.id===item.id),labels={correct:'Верно',incorrect:'Стоит повторить',pending:'Ожидает проверки',excluded:'Не учитывается'};part.append(mk('strong',Number.isInteger(item.earned_points)&&item.earned_points>0&&item.earned_points<item.max_points?'Частично верно':labels[item.status]||'Ожидает проверки'),mk('p',q?.body||'Задание','builder-body'),mk('p','Твой ответ: '+(item.response===files?.MARKER?'Прикреплён письменный файл':item.response||'Нет ответа')));if(Number.isInteger(item.max_points))part.append(mk('p','Первичный балл: '+(item.earned_points??'ожидает проверки')+' / '+item.max_points));if(item.answer_key!==null&&item.answer_key!==undefined)part.append(mk('p','Ответ: '+item.answer_key));if(item.comment)part.append(mk('p','Комментарий преподавателя: '+item.comment));if(item.status==='incorrect')window.EasyChemLearning?.append(part,{exam:w.exam_type,topic:item.topic,body:q?.body||'',line:q?.line||''});breakdown.append(part);}
  }
  }catch(e){if(valid()&&active===workId)feedback.textContent='Не удалось загрузить результат. Обнови список работ.';}
  }
