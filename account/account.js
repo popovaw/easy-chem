@@ -20,6 +20,7 @@
     el.textContent = text;
     el.classList.toggle('error', error);
   }
+  window.addEventListener('easychem-sync-error',event=>{if(cloud?.user&&!cloud.passwordRecovery)message(String(event.detail||'Облачная синхронизация не завершена. Локальный прогресс сохранён.'),true);});
   function renderTeacherPage(){const teacher=profile?.role==='teacher';const settings=teacher&&location.hash==='#profile-settings',students=teacher&&location.hash==='#link-section';$('teacher-home').hidden=!teacher||settings||students;$('link-section').hidden=teacher&&!students;$('profile-settings').hidden=teacher&&!settings;$('profile-settings').open=!teacher||settings;}
   function show(id) {
     ['not-configured','auth-view','profile-view','recovery-view'].forEach(key => $(key).hidden = key !== id);
@@ -87,11 +88,11 @@
         const {data,error} = await client.auth.signUp({email,password,options});
         if (error) throw error;
         if (!data.session) message('Проверьте почту: подтвердите адрес по ссылке, затем войдите здесь.');
-        else { await cloud.refresh(); await loadUser(); }
+        else { await cloud.refresh({restoreProgress:true}); await loadUser(); }
       } else {
         const {error} = await client.auth.signInWithPassword({email,password});
         if (error) throw error;
-        await cloud.refresh();
+        await cloud.refresh({restoreProgress:true});
         await loadUser();
       }
     });
