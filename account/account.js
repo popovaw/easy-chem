@@ -242,7 +242,7 @@
               const {error}=await client.from('ec_practice_sharing').delete().match(keys);if(error)throw error;
             }else{
               if(!confirm('Разрешить этому преподавателю видеть выбранные данные самостоятельной подготовки '+examName(link.exam_type)+'? Доступ можно отозвать.'))return;
-              const {error}=await client.from('ec_practice_sharing').upsert({...keys,scope:select.value,updated_at:new Date().toISOString()},{onConflict:'teacher_id,student_id,exam_type'});if(error)throw error;
+              const change={scope:select.value,updated_at:new Date().toISOString()};const write=grant?client.from('ec_practice_sharing').update(change).match(keys):client.from('ec_practice_sharing').insert({...keys,...change});const {data,error}=await write.select('scope').single();if(error)throw error;if(!data)throw new Error('Настройки не сохранены. Обновите список.');
             }
             await renderLinks();message('Настройки доступа сохранены.');
           }));
