@@ -38,7 +38,7 @@
   const subDigits='₀₁₂₃₄₅₆₇₈₉';
   function rxParts(raw) {
     const cleaned=String(raw||'').replace(/[₀-₉]/g,c=>String(subDigits.indexOf(c)))
-      .replace(/⟶|⟹|-->|->|⇒|=/g,'→').replace(/[↑↓]/g,'')
+      .replace(/⟶|⟹|-->|->|⇒|=/g,'→').replace(/→\[[^\]]*\]/g,'→').replace(/[↑↓]/g,'')
       .replace(/\s+/g,'').replace(/\((?:конц\.?|разб\.?|р-?р|тв\.?|газ|ж|т|aq)\)/gi,'')
       .replace(/\[(?:t|кат\.)\]/gi,'');
     const sides=cleaned.split('→');if(sides.length!==2||!sides[0]||!sides[1])return null;
