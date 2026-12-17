@@ -2,45 +2,33 @@
    В тренировку включаются только строки с решением эксперта «Утвердить». */
 (() => {
   'use strict';
-  // Первичная педагогическая группировка: число веществ, коэффициенты,
-  // сложные формулы и окислители. Уровень можно переопределить вручную.
-  const levelOverrides = {};
-  function levelOf(r) {
-    if (levelOverrides[r.n]) return levelOverrides[r.n];
-    const sides = r.equation.replace(/[↑↓]/g,'').split('→');
-    if (sides.length !== 2) return 'medium';
-    const left=sides[0].split(/\s+\+\s+/),right=sides[1].split(/\s+\+\s+/);
-    const count=left.length+right.length;
-    const max=Math.max(...[...left,...right].map(s=>Number(s.trim().match(/^\d+/)?.[0]||1)));
-    const nested=(r.equation.match(/\([^)]+\)\d|\[[^\]]+\]/g)||[]).length;
-    const unusual=/(?:MnO4|Cr2O7|CrO4|ClO3|HNO3|H2SO4|H2O2|Na2O2|K2O2|Fe3O4)/.test(r.equation);
-    const score=(count-3)*1.4+(max>=5?1.3:0)+(max>=8?1:0)+Math.min(2,nested)*0.65+(unusual?0.9:0)+(left.length>=3?1.5:0);
-    return score<2.1?'easy':score<4.5?'medium':'pleasant';
-  }
-  // Уровень сложности и уравнение берём из утверждённой экспертной базы.
-  // Не подменяем реакции по сквозному номеру: номера изменяются при обновлении.
-  const all = (window.CF_RX_DATA || []).filter(r=>r.verified && r.equation && r.prompt)
-    .map(r=>({...r,rxLevel: r.level || levelOf(r)}));
+  // Банк утверждён экспертом; уровень и допуск определены в таблице, а не эвристикой.
+  const allowedLevels=new Set(['easy','medium','pleasant']);
+  const all = (window.CF_RX_DATA || []).filter(r=>r.verified===true && r.expert==='Утвердить'
+    && r.equation && r.prompt && r.id && allowedLevels.has(r.level)).map(r=>({...r,rxLevel:r.level}));
   const levels=[['easy','Попроще','Начни с понятных реакций'],['medium','Средненькие','Чуть больше условий и превращений'],['pleasant','Самые приятные','Для любителей химических головоломок']];
   const topics = ['Все темы','1 группа','2 группа','Алюминий','Цинк','Железо','Хром','Марганец','Другие металлы','Галогены','Сера','Азот','Фосфор','Углерод','Кремний','Кислород','Водород'];
   const storeKey = 'chemfit-reactions-progress-v1';
   const intervals = [1,3,7,14,30,60];
   let topic = 'Все темы', difficulty = 'easy', session = null;
   let progress = {};
-  try { const saved = JSON.parse(localStorage.getItem(storeKey) || '{}'); if(saved && typeof saved === 'object') progress = saved; } catch (_) {}
   const today = () => { const d = new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
   const addDays = (s,n) => { const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
+  const readProgress=()=>{try{const data=JSON.parse(localStorage.getItem(storeKey)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{}}catch(_){return {}}};
   const save = () => { try { localStorage.setItem(storeKey,JSON.stringify(progress)); } catch (_) {} };
   const escape = s => String(s??'').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const equation = s => escape(s).replace(/([A-Za-zА-Яа-я\)])([0-9]+)/g,'$1<sub>$2</sub>');
+  const equation = s => escape(s).replace(/([A-Za-zА-Яа-я)\]])([0-9]+)/g,'$1<sub>$2</sub>');
   // Сравниваем полные уравнения независимо от порядка реагентов/продуктов,
   // лишних пробелов, стрелок и общего кратного коэффициентов.
   const subDigits='₀₁₂₃₄₅₆₇₈₉';
   function rxParts(raw) {
+    // Условия указаны в задании; ученик может не повторять их в поле ответа.
+    // Удаляем только известные служебные пометки, сохраняя скобки и регистр формул.
+    const notes=/\((?:конц\.?|разб\.?|изб\.?|нед\.?|р-?р|тв\.?|газ|ж|т|aq|s|l|g)(?:,(?:конц\.?|разб\.?|изб\.?|нед\.?|р-?р|тв\.?|газ|ж|т|aq|s|l|g))*\)/gi;
     const cleaned=String(raw||'').replace(/[₀-₉]/g,c=>String(subDigits.indexOf(c)))
-      .replace(/⟶|⟹|-->|->|⇒|=/g,'→').replace(/→\[[^\]]*\]/g,'→').replace(/[↑↓]/g,'')
-      .replace(/\s+/g,'').replace(/\((?:конц\.?|разб\.?|р-?р|тв\.?|газ|ж|т|aq)\)/gi,'')
-      .replace(/\[(?:t|кат\.)\]/gi,'');
+      .replace(/⟶|⟹|-->|->|⇒|=/g,'→').replace(/\s+/g,'')
+      .replace(/→\[(?:t°?|нагревание|охлаждение|сплавление|расплав|электролиз|кат\.?|t°,расплав)\]/gi,'→')
+      .replace(/[↑↓]/g,'').replace(notes,'');
     const sides=cleaned.split('→');if(sides.length!==2||!sides[0]||!sides[1])return null;
     const parseSide=side=>side.split('+').map(piece=>{
       const found=piece.match(/^(\d+)?(.+)$/);if(!found)return null;
@@ -56,14 +44,35 @@
     const normalize=sides=>{
       const coefficients=sides.flatMap(side=>side.map(x=>x.coef));
       const divisor=coefficients.reduce((p,n)=>gcd(p,n),coefficients[0]);
-      return sides.map(side=>side.map(x=>[x.formula.toLowerCase(),x.coef/divisor]).sort((x,y)=>x[0].localeCompare(y[0])));
+      return sides.map(side=>side.map(x=>[x.formula,x.coef/divisor]).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:x[1]-y[1]));
     };
     return JSON.stringify(normalize(a))===JSON.stringify(normalize(b));
   }
   window.CF_RX_COMPARE=rxCompare;
-  const eligible = () => all.filter(x => (topic==='Все темы'||x.topic===topic)&&x.rxLevel===difficulty);
-  const due = x => progress[x.id] && (progress[x.id].hard || (progress[x.id].due && progress[x.id].due<=today()));
+  const topicMatches=(x,t=topic)=>t==='Все темы'||x.topic===t||String(x.extra||'').split(';').some(tag=>tag.trim()===t);
+  const eligible = () => all.filter(x => topicMatches(x)&&x.rxLevel===difficulty);
+  const promptKey=x=>String(x.prompt).split('→')[0].replace(/\s+/g,'').split('+').sort().join('+')+'|'+String(x.conditions||'').trim().toLowerCase();
+  const promptGroups=new Map();
+  for(const x of all){const key=promptKey(x);if(!promptGroups.has(key))promptGroups.set(key,[]);promptGroups.get(key).push(x);}
+  function approvedAlternatives(x){
+    // Только уже утверждённые эталоны с теми же реагентами и условиями.
+    const distinct=[x];
+    for(const candidate of promptGroups.get(promptKey(x))||[]){
+      if(!distinct.some(r=>rxCompare(candidate.equation,r.equation)))distinct.push(candidate);
+    }
+    return distinct;
+  }
+  const conditionText=x=>x.conditions&&!x.prompt.includes(x.conditions)?x.conditions:'';
+  const matchesApproved=(input,x)=>approvedAlternatives(x).some(r=>rxCompare(input,r.equation));
+  // При переходе с банка 29.11.2026 изменились 30 показанных эталонов.
+  // Сохраняем старый прогресс, но предлагаем перепроверить эти реакции один раз.
+  const bankRevision='2026-12-16';
+  const revisedIds=new Set(["EC-CH-0004","EC-CH-0033","EC-CH-0034","EC-CH-0036","EC-CH-0044","EC-CH-0050","EC-CH-0118","EC-CH-0146","EC-CH-0174","EC-CH-0181","EC-CH-0218","EC-CH-0228","EC-CH-0229","EC-CH-0230","EC-CH-0231","EC-CH-0241","EC-CH-0247","EC-CH-0260","EC-CH-0261","EC-CH-0262","EC-CH-0282","EC-CH-0283","EC-CH-0295","EC-CH-0527","EC-CH-0541","EC-CH-0665","EC-CH-0670","EC-CH-0737","EC-CH-0789","EC-CH-0792"]);
+  const needsRevision=x=>revisedIds.has(x.id)&&progress[x.id]&&progress[x.id].bankRevision!==bankRevision;
+  const due = x => progress[x.id] && (needsRevision(x)||progress[x.id].hard || (progress[x.id].due && progress[x.id].due<=today()));
   const countDue = () => all.filter(due).length;
+  // Учитываем восстановление прогресса и другую вкладку перед новым занятием.
+  const refreshProgress=()=>{progress=readProgress();};
   const css = document.createElement('style');
   css.textContent = `
    .home .modules-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
@@ -81,7 +90,7 @@
    .rx-progress{height:7px;border-radius:8px;background:#eee8f7;margin:15px 0 32px;overflow:hidden}.rx-progress i{display:block;height:100%;background:#8053d2}
    .rx-card{border:1px solid #ded8e9;border-radius:25px;background:white;padding:35px 30px;text-align:center;min-height:320px}
    .rx-kicker{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#8764c6}.rx-eq{font-size:clamp(21px,3.2vw,32px);font-weight:650;line-height:1.55;overflow-x:auto;padding:18px 0;white-space:normal;overflow-wrap:anywhere}
-   .rx-eq sub{font-size:.65em}.rx-full{background:#f4effd;border-radius:16px;padding:17px;margin:10px 0 20px;color:#342657}.rx-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:25px 0}
+   .rx-condition{font-size:16px;color:#5d497d;font-weight:650;margin:0 0 16px}.rx-full+.rx-full{margin-top:10px}.rx-alternative{font:600 14px/1.4 system-ui,sans-serif;margin:3px 0 8px;color:#5d497d}.rx-mode:disabled{opacity:.55;cursor:not-allowed}.rx-eq sub{font-size:.65em}.rx-full{background:#f4effd;border-radius:16px;padding:17px;margin:10px 0 20px;color:#342657}.rx-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:25px 0}
    .rx-input-wrap{margin:14px auto 4px;max-width:760px;text-align:left}.rx-input-wrap label{display:block;color:#6e617e;margin-bottom:10px;font-weight:600;font-size:16px}
    .rx-answer{width:100%;min-height:108px;padding:18px;border:2px solid #d8cbea;border-radius:16px;font:21px/1.5 'Segoe UI',Arial,sans-serif;resize:vertical;color:#272431;background:#fff}
    .rx-answer:focus{border-color:#7950d2;outline:3px solid #e9defe}.rx-symbols{display:flex;gap:9px;margin-top:11px;flex-wrap:wrap}.rx-symbols button{padding:8px 15px;border:1px solid #ded1ef;border-radius:10px;background:#f8f5ff;font-size:19px;cursor:pointer}
@@ -93,7 +102,7 @@
 
   const originalHome = renderHome;
   renderHome = function() {
-    originalHome();
+    refreshProgress();originalHome();
     const entry = document.createElement('button');
     entry.className='module cf-module rx-module';entry.type='button';entry.dataset.rxAction='open';
     entry.innerHTML=`<span class="module-mark" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M32 8C34 19 25 24 25 33C21 30 20 24 22 20C12 29 12 42 19 50C28 61 46 57 50 44C53 35 47 26 41 21C43 30 40 33 37 34C37 23 34 16 32 8Z" fill="#7950D2"/><path d="M33 32C36 39 29 40 30 47C33 52 41 50 41 44C41 39 37 36 33 32Z" fill="#F0E9FD"/></svg></span><span class="cf-module-title">Самые сложные реакции</span><span class="cf-module-desc">И не только</span><span class="cf-module-foot"><span>${all.length} реакций</span><span class="cf-round-arrow">›</span></span>`;
@@ -104,17 +113,21 @@
   const originalReview=cf87ReviewStart;
   cf87ReviewStart=function(){
     if(cf87Reviewable().length)return originalReview();
-    if(countDue()){const first=all.find(due);topic='Все темы';difficulty=first.rxLevel;start('cards');return}
+    refreshProgress();
+    if(countDue()){start('cards',true);return}
     originalReview();
   };
   const root = () => document.getElementById('app');
-  function home(){session=null;root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="back">← Главная ChemFit</button><div class="rx-kicker">CHEMFIT · ЕГЭ</div><h1 class="rx-heading">Самые сложные реакции</h1><p class="rx-lead">И не только. Выбери уровень сложности и тему, затем способ тренировки.</p><div class="rx-levels" role="group" aria-label="Уровень сложности">${levels.map(([id,name,desc])=>`<button class="rx-level" type="button" data-rx-action="level" data-level="${id}" aria-pressed="${difficulty===id}"><strong>${name} · ${all.filter(r=>r.rxLevel===id&&(topic==='Все темы'||r.topic===topic)).length}</strong><small>${desc}</small></button>`).join('')}</div><div class="rx-select"><label for="rx-topic">Тема</label><select id="rx-topic">${topics.map(t=>`<option value="${escape(t)}" ${t===topic?'selected':''}>${escape(t)}</option>`).join('')}</select></div><div class="rx-modes"><button class="rx-mode" data-rx-action="start" data-mode="cards"><div>🧪</div><strong>Карточки</strong><span>Посмотри на реагенты, вспомни продукты, открой решение.</span></button><button class="rx-mode" data-rx-action="start" data-mode="ege"><div>✍</div><strong>Напиши и уравняй</strong><span>Введи полное уравнение реакции. ChemFit проверит формулы и коэффициенты.</span></button></div><p class="rx-note">В выбранном уровне на повторение: ${eligible().filter(due).length}. Результаты хранятся в этом браузере.</p></div>`;window.scrollTo(0,0)}
-  function start(mode){
-    const pool=eligible();if(!pool.length)return;
-    const d=pool.filter(due),fresh=pool.filter(x=>!progress[x.id]&&!d.includes(x));
-    const rest=pool.filter(x=>!d.includes(x)&&!fresh.includes(x));
+  function home(){session=null;refreshProgress();root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="back">← Главная ChemFit</button><div class="rx-kicker">CHEMFIT · ЕГЭ</div><h1 class="rx-heading">Самые сложные реакции</h1><p class="rx-lead">И не только. Выбери уровень сложности и тему, затем способ тренировки.</p><div class="rx-levels" role="group" aria-label="Уровень сложности">${levels.map(([id,name,desc])=>`<button class="rx-level" type="button" data-rx-action="level" data-level="${id}" aria-pressed="${difficulty===id}"><strong>${name} · ${all.filter(r=>r.rxLevel===id&&topicMatches(r)).length}</strong><small>${desc}</small></button>`).join('')}</div><div class="rx-select"><label for="rx-topic">Тема</label><select id="rx-topic">${topics.map(t=>`<option value="${escape(t)}" ${t===topic?'selected':''}>${escape(t)}</option>`).join('')}</select></div><div class="rx-modes"><button class="rx-mode" data-rx-action="start" data-mode="cards" ${eligible().length?'':'disabled'}><div>🧪</div><strong>Карточки</strong><span>Посмотри на реагенты, вспомни продукты, открой решение.</span></button><button class="rx-mode" data-rx-action="start" data-mode="ege" ${eligible().length?'':'disabled'}><div>✍</div><strong>Напиши и уравняй</strong><span>Введи полное уравнение реакции. ChemFit проверит формулы и коэффициенты.</span></button></div><p class="rx-note">${eligible().length?'В выбранном уровне на повторение: '+eligible().filter(due).length+'.':'В этом сочетании темы и уровня пока нет утверждённых реакций.'} Результаты сохраняются в браузере.</p></div>`;window.scrollTo(0,0)}
+  function start(mode,reviewOnly=false){
+    refreshProgress();
+    const pool=reviewOnly?all.filter(due):eligible();
+    if(!pool.length){if(reviewOnly)renderHome();return;}
+    const d=pool.filter(due),fresh=pool.filter(x=>!progress[x.id]&&!due(x));
+    const rest=pool.filter(x=>!due(x)&&progress[x.id]).sort((a,b)=>
+      String(progress[a.id].lastCorrect||'').localeCompare(String(progress[b.id].lastCorrect||'')));
     const items=[...d,...fresh,...rest].slice(0,10);
-    session={items,index:0,mode,revealed:false,checked:false,input:'',match:false,known:0,again:0};show();
+    session={items,index:0,mode,reviewOnly,revealed:false,checked:false,input:'',match:false,known:0,again:0};show();
   }
   function show(){
     if(!session)return;
@@ -122,22 +135,26 @@
     const x=session.items[session.index];
     const typing=session.mode==='ege';
     const exercise=typing?`<div class="rx-input-wrap"><label for="rx-answer">Запиши уравнение целиком с коэффициентами</label><textarea id="rx-answer" class="rx-answer" ${session.checked?'readonly':''} placeholder="Например: 2H2 + O2 → 2H2O" spellcheck="false" autocapitalize="off">${escape(session.input)}</textarea>${!session.checked?'<div class="rx-symbols"><button type="button" data-rx-action="symbol" data-symbol="→">→</button><button type="button" data-rx-action="symbol" data-symbol="+">+</button><button type="button" data-rx-action="symbol" data-symbol="↑">↑</button><button type="button" data-rx-action="symbol" data-symbol="↓">↓</button></div>':''}</div>`:'';
-    const feedback=typing&&session.checked?`<div class="rx-feedback ${session.match?'good':''}"><strong>${session.match?'Верно! Формулы и коэффициенты совпали.':'Ответ пока не совпал с эталоном.'}</strong>${session.match?'Можешь переходить дальше.':'Сравни свой ответ с полным уравнением ниже. Если знаешь другой допустимый вариант реакции, можешь отметить его самостоятельно.'}</div>`:'';
+    const alternatives=approvedAlternatives(x);
+    const shownCondition=conditionText(x);
+    const solutions=alternatives.map((r,i)=>`<div class="rx-full rx-eq">${alternatives.length>1?`<div class="rx-alternative">Утверждённый вариант ${i+1}</div>`:''}${equation(r.equation)}</div>`).join('');
+    const feedback=typing&&session.checked?`<div class="rx-feedback ${session.match?'good':''}"><strong>${session.match?'Верно! Формулы и коэффициенты совпали.':'Ответ пока не совпал с эталоном.'}</strong>${session.match?'Можешь переходить дальше.':'Сравни свой ответ с утверждённым решением ниже. Если у тебя другой химически допустимый вариант, можешь отметить его самостоятельно.'}</div>`:'';
     const controls=typing?(session.checked?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Засчитать как верное</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="check">Проверить уравнение</button>'):(session.revealed?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Вспомнил(а)</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="reveal">Показать уравнение</button>');
-    root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="exit">← Закончить занятие</button><div class="rx-kicker">${escape(x.topic)} · № ${x.n} из сборника</div><div class="rx-progress"><i style="width:${Math.round(session.index/session.items.length*100)}%"></i></div><div class="rx-card"><div class="rx-kicker">${typing?'Составь и уравняй реакцию':'Какие продукты образуются?'}</div><div class="rx-eq">${equation(x.prompt)}</div>${exercise}${feedback}${session.revealed?`<div class="rx-full rx-eq">${equation(x.equation)}</div>`:typing?'':'<p class="rx-note">Попробуй сначала вспомнить ответ самостоятельно.</p>'}</div><div class="rx-actions">${controls}</div></div>`;window.scrollTo(0,0);
+    root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="exit">← Закончить занятие</button><div class="rx-kicker">${escape(x.topic)} · № ${x.n} из сборника</div><div class="rx-progress"><i style="width:${Math.round(session.index/session.items.length*100)}%"></i></div><div class="rx-card"><div class="rx-kicker">${typing?'Составь и уравняй реакцию':'Какие продукты образуются?'}</div><div class="rx-eq">${equation(x.prompt)}</div>${shownCondition?`<p class="rx-condition">Условие: ${escape(shownCondition)}</p>`:''}${exercise}${feedback}${session.revealed?solutions:typing?'':'<p class="rx-note">Попробуй сначала вспомнить ответ самостоятельно.</p>'}</div><div class="rx-actions">${controls}</div></div>`;window.scrollTo(0,0);
   }
   function grade(known){
     if(!session||!session.revealed)return;
+    refreshProgress();
     const x=session.items[session.index],day=today(),old=progress[x.id]||{level:0,hard:false};
     if(known){
       const advancing=old.lastCorrect!==day;
       const level=Math.min((old.level||0)+(advancing?1:0),intervals.length);
-      progress[x.id]={level,hard:false,lastCorrect:day,due:addDays(day,intervals[Math.max(0,level-1)]||1)};session.known++;
-    }else{progress[x.id]={level:0,hard:true,lastCorrect:null,due:addDays(day,1)};session.again++}
+      progress[x.id]={level,hard:false,lastCorrect:day,due:addDays(day,intervals[Math.max(0,level-1)]||1),bankRevision};session.known++;
+    }else{progress[x.id]={level:0,hard:true,lastCorrect:null,due:addDays(day,1),bankRevision};session.again++}
     save();session.index++;session.revealed=false;session.checked=false;session.input='';session.match=false;show();
   }
   function finish(){
-    root().innerHTML=`<div class="rx-page"><div class="rx-card"><div class="rx-kicker">Тренировка завершена</div><h1 class="rx-heading">Молодец, что потренировался!</h1><p>Вспомнил(а): <strong>${session.known}</strong> · На повторение: <strong>${session.again}</strong></p><p class="rx-note">Каждый маленький шаг ведёт тебя к большой цели.</p><div class="rx-actions"><button class="rx-btn primary" data-rx-action="again">Ещё 10 реакций</button><button class="rx-btn" data-rx-action="menu">Выбрать тему</button><button class="rx-btn" data-rx-action="back">Главная</button></div></div></div>`;
+    root().innerHTML=`<div class="rx-page"><div class="rx-card"><div class="rx-kicker">Тренировка завершена</div><h1 class="rx-heading">Молодец, что потренировался!</h1><p>Вспомнил(а): <strong>${session.known}</strong> · На повторение: <strong>${session.again}</strong></p><p class="rx-note">Каждый маленький шаг ведёт тебя к большой цели.</p><div class="rx-actions"><button class="rx-btn primary" data-rx-action="again">${session.reviewOnly?'Продолжить повторение':'Ещё 10 реакций'}</button><button class="rx-btn" data-rx-action="menu">Выбрать тему</button><button class="rx-btn" data-rx-action="back">Главная</button></div></div></div>`;
   }
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-rx-action]');if(!el)return;
@@ -150,7 +167,7 @@
     else if(a==='check'&&session&&session.mode==='ege'&&!session.checked){
       const input=document.getElementById('rx-answer');session.input=input?.value||'';
       if(!session.input.trim()){input?.focus();return}
-      session.match=rxCompare(session.input,session.items[session.index].equation);
+      session.match=matchesApproved(session.input,session.items[session.index]);
       session.checked=true;session.revealed=true;show();
     }
     else if(a==='symbol'&&session&&session.mode==='ege'){
@@ -159,7 +176,7 @@
       field.value=field.value.slice(0,p)+v+field.value.slice(q);field.focus();field.setSelectionRange(p+v.length,p+v.length);
     }
     else if(a==='grade'){grade(el.dataset.known==='yes')}
-    else if(a==='again'&&session){start(session.mode)}
+    else if(a==='again'&&session){start(session.mode,session.reviewOnly)}
   });
   document.addEventListener('change',e=>{if(e.target.id==='rx-topic'){topic=e.target.value;home()}});
   renderHome();
