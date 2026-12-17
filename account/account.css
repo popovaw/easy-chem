@@ -7,3 +7,27 @@
 .student-profile{border:1px solid #ded6eb;border-radius:12px;padding:12px;margin:8px 0}.student-profile summary{cursor:pointer;font-weight:600}.student-profile .link-row{margin-top:12px}
 
 #teacher-home{margin:12px 0 28px}#teacher-home h1{font-size:clamp(24px,4vw,36px);margin:0 0 20px}.teacher-create,.teacher-grid a{display:block;text-decoration:none;border-radius:18px;padding:24px;color:#352064}.teacher-create{background:#5030a0;color:white;font-size:24px;font-weight:700;margin-bottom:14px}.teacher-create small,.teacher-grid small{display:block;font-size:14px;font-weight:400;margin-top:8px}.teacher-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.teacher-grid a{border:1px solid #ded6eb;background:#faf8ff}.teacher-grid strong{font-size:20px}.teacher-grid a:hover{background:#eee6fc}@media(max-width:480px){.teacher-grid{grid-template-columns:1fr}.teacher-create,.teacher-grid a{padding:18px}}.teacher-account:has(#teacher-home:not([hidden])) #greeting,.teacher-account:has(#teacher-home:not([hidden])) #account-email,.teacher-account:has(#teacher-home:not([hidden])) #profile-view>.eyebrow{display:none}
+
+
+/* Compact teacher student management. Keep all existing actions accessible. */
+.students-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.students-heading h3{margin:0}
+.compact-refresh{width:38px;height:38px;border:1px solid #e3daeF;border-radius:10px;background:white;color:#56399e;font-size:24px;line-height:1;flex:none}
+.invite-card{padding:16px 18px;border:1px solid #e5def1;border-radius:14px;background:#faf8ff}
+.invite-card h4,.student-list h4{margin:0 0 8px;font-size:16px}
+.invite-card p{margin:4px 0 10px}
+.invite-main,.invite-secondary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.invite-main .button,.invite-secondary .button{margin:0;font-size:14px;min-height:40px;padding:9px 14px}
+.invite-code{border:0;border-radius:7px;background:transparent;padding:8px 3px;color:#4b279e;text-decoration:underline;text-underline-offset:3px;font-weight:700;letter-spacing:.06em;font-size:14px;overflow-wrap:anywhere;max-width:100%;text-align:left}
+.compact-details{margin:10px 0 2px}
+.compact-details>summary{cursor:pointer;color:#6348a3;font-size:14px;font-weight:600;padding:7px 0;min-height:36px}
+.compact-details>summary:focus-visible,.student-profile>summary:focus-visible{outline:3px solid #b5a2ee;outline-offset:3px;border-radius:4px}
+.invite-secondary{padding:8px 0;border-top:1px solid #e8e2f1}
+.compact-action{border:0;background:transparent;color:#56399e;padding:8px 2px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.danger-action{color:#914844}
+.invite-card .invite-status{margin:8px 0 0;color:#4b279e}
+.student-list{margin-top:20px}
+.student-group{display:block;color:#777084;font-weight:400;font-size:13px;margin:4px 0 0 12px;overflow-wrap:anywhere}
+.class-create-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,160px) auto;gap:8px;align-items:center;padding:6px 0}
+.class-create-form .button{margin:0}
+@media(max-width:520px){.invite-card{padding:14px}.invite-main{align-items:flex-start;flex-direction:column}.class-create-form{grid-template-columns:1fr}.class-create-form .button{justify-self:start}.invite-secondary{gap:4px 10px}}
