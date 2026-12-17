@@ -34,14 +34,14 @@ const plain=x=>JSON.parse(JSON.stringify(x));
 function dateOffset(n){const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 test('synchronous loader and exact expert gate; all IDs and level totals',()=>{
   const {rows,api,grid}=setup();
-  assert.equal(rows.length,1134);assert.equal(new Set(rows.map(x=>x.id)).size,1134);
-  assert.equal(new Set(rows.map(x=>x.n)).size,1134);
-  assert.equal(api.all.length,1082);
+  assert.equal(rows.length,1138);assert.equal(new Set(rows.map(x=>x.id)).size,1138);
+  assert.equal(new Set(rows.map(x=>x.n)).size,1138);
+  assert.equal(api.all.length,1138);
   assert(rows.every(r=>r.verified===(r.expert==='Утвердить')));
-  assert.equal(rows.filter(r=>r.expert==='Изменить').length,11);
-  assert.equal(rows.filter(r=>!r.expert).length,41);
-  for(const [level,n] of [['easy',212],['medium',426],['pleasant',444]])assert.equal(api.all.filter(r=>r.rxLevel===level).length,n);
-  assert(grid.entry.innerHTML.includes('1082 реакций'));
+  assert.equal(rows.filter(r=>r.expert==='Изменить').length,0);
+  assert.equal(rows.filter(r=>!r.expert).length,0);
+  for(const [level,n] of [['easy',226],['medium',463],['pleasant',449]])assert.equal(api.all.filter(r=>r.rxLevel===level).length,n);
+  assert(grid.entry.innerHTML.includes('1138 реакций'));
 });
 test('every approved equation is recognized, without given annotations, in reversed term order and with scaled coefficients',()=>{
   const {api}=setup();
@@ -70,7 +70,7 @@ test('checker respects formula case, accepts subscripts, arrows, optional condit
 });
 test('conditions shown wherever stored separately; different temperatures do not share answers',()=>{
   const t=setup(),{api,root,values,click}=t;
-  assert.equal(api.all.filter(r=>api.conditionText(r)).length,95);
+  assert.equal(api.all.filter(r=>api.conditionText(r)).length,102);
   const hot=api.all.find(r=>r.id==='EC-CH-0758'),cold=api.all.find(r=>r.id==='EC-CH-0338');
   assert(!api.matchesApproved(cold.equation,hot));
   values.set('chemfit-reactions-progress-v1',JSON.stringify({[hot.id]:{hard:true}}));
@@ -78,15 +78,14 @@ test('conditions shown wherever stored separately; different temperatures do not
   assert(root.innerHTML.includes('Условие: нагревание'));
   click('reveal');assert(root.innerHTML.includes('NaClO<sub>3</sub>'));
 });
-test('both distinct approved alternatives are accepted only for identical reactants and conditions',()=>{
-  const {api}=setup();
-  const pairs=[['EC-CH-0769','EC-CH-A212'],['EC-CH-0780','EC-CH-A185']];
-  for(const [a,b] of pairs){
-    const x=api.all.find(r=>r.id===a),y=api.all.find(r=>r.id===b);
-    assert.equal(api.approvedAlternatives(x).length,2);
-    assert(api.matchesApproved(y.equation,x));assert(api.matchesApproved(x.equation,y));
+test('expert exclusions cannot enter the bank or answer alternatives',()=>{
+  const {api,rows}=setup();
+  const excluded=["EC-CH-0031","EC-CH-0103","EC-CH-0167","EC-CH-0197","EC-CH-0204","EC-CH-0211","EC-CH-0234","EC-CH-0235","EC-CH-0248","EC-CH-0255","EC-CH-0263","EC-CH-0265","EC-CH-0266","EC-CH-0270","EC-CH-0271","EC-CH-0275","EC-CH-0279","EC-CH-0298","EC-CH-0299","EC-CH-0384","EC-CH-0436","EC-CH-0458","EC-CH-0545","EC-CH-0609","EC-CH-0660","EC-CH-0679","EC-CH-0738","EC-CH-0748","EC-CH-0762","EC-CH-0763","EC-CH-0764","EC-CH-0766","EC-CH-0768","EC-CH-0771","EC-CH-0777","EC-CH-0780","EC-CH-0781","EC-CH-0782","EC-CH-0791","EC-CH-0795","EC-CH-0803","EC-CH-0804","EC-CH-A087","EC-CH-A171","EC-CH-A183","EC-CH-A184","EC-CH-A212","EC-CH-A231","EC-CH-A232","EC-CH-A233","EC-CH-A234","EC-CH-A235","EC-CH-A287","EC-CH-A288","EC-CH-A318","EC-CH-A319","EC-CH-A320","EC-CH-A321","EC-CH-A322","EC-CH-A323"];
+  assert(rows.every(r=>!excluded.includes(r.id)));
+  assert(api.all.every(r=>!excluded.includes(r.id)));
+  for(const id of ['EC-CH-0769','EC-CH-A185','EC-CH-0503']){
+    const x=api.all.find(r=>r.id===id);assert(x);assert.equal(api.approvedAlternatives(x).length,1);
   }
-  assert.equal(api.approvedAlternatives(api.all.find(r=>r.id==='EC-CH-0503')).length,1);
 });
 test('secondary topic is available and count matches actual exercise pool; empty filter disables exercises',()=>{
   const t=setup();t.click('open');t.pickTopic('Водород');
@@ -155,7 +154,7 @@ function atoms(raw){
   }
   return sum;
 }
-test('atom count is conserved for all 1082 approved molecular equations (not a feasibility test)',()=>{
+test('atom count is conserved for all 1138 approved molecular equations (not a feasibility test)',()=>{
   const {api}=setup();
   for(const r of api.all){
     const sides=api.rxParts(r.equation).map(side=>{
