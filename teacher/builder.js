@@ -124,10 +124,11 @@ async function loadAssignments(){
  client.from('ec_work_drafts').select('id,questions').eq('teacher_id',owner)]);
  for(const r of [works,submissions,links,drafts])if(r.error)throw r.error;
  area.replaceChildren();
- if(!(works.data||[]).some(w=>(submissions.data||[]).some(s=>s.work_id===w.id)))area.append(mk('p','Пока нет выполненных назначенных работ.','small'));
- for(const w of works.data||[]){
+ const libraryView=new URLSearchParams(location.search).get('view')==='library';
+ const visible=(works.data||[]).filter(w=>libraryView||(submissions.data||[]).some(s=>s.work_id===w.id));
+ if(!visible.length)area.append(mk('p',libraryView?'Пока нет назначенных работ.':'Пока нет выполненных назначенных работ.','small'));
+ for(const w of visible){
  const result=(submissions.data||[]).find(s=>s.work_id===w.id);
- if(!result&&new URLSearchParams(location.search).get('view')!=='library')continue;
  const student=(links.data||[]).find(l=>l.student_id===w.student_id);
  const box=mk('article',undefined,'builder-item');
  box.append(mk('strong',w.title+' · '+(student?.student_name||'Ученик '+w.student_id.slice(0,6))),mk('p',result?'Работа отправлена · открыть ответы и проверить статус в аналитике':'Ожидает выполнения','small'));
@@ -170,9 +171,35 @@ async function loadGuestWorks(){
  if(!fragment.childNodes.length)fragment.append(mk('p','Пока нет выполненных гостевых работ.','small'));
  if(version===guestRenderVersion&&owner===renderOwner)area.replaceChildren(fragment);
 }
+// Library opens with the composer hidden. Opening a copy must return to the
+// actual editor, not only update fields in hidden sections.
+function showDraftEditor(){
+ const url=new URL(location.href);
+ if(url.searchParams.get('view')==='library'){
+  document.querySelectorAll('#workspace > *').forEach(section=>{
+   section.style.display=section.hasAttribute('data-review')?'none':'';
+  });
+  $('workspace-title').textContent='Создать работу';
+  url.searchParams.delete('view');
+  history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+ }
+ $('draft-picker').open=false;
+}
+async function openDraftCopy(d){
+ if(selected.length&&!confirm('Заменить несохранённую подборку?'))return;
+ showDraftEditor();
+ $('exam').value=d.exam_type;lastExam=d.exam_type;
+ $('title').value='';$('mode').value=d.mode;$('shuffle').checked=d.shuffle_questions;
+ $('save-status').textContent='';
+ const delivery=$('delivery');delivery.hidden=true;delivery.replaceChildren();
+ selected=d.questions.map(q=>({...q}));
+ renderSelected();await loadBank();
+ notice('Открыта копия. Сохранение создаст новый черновик.');
+ $('selected-title').scrollIntoView({behavior:'smooth',block:'start'});
+}
 async function loadDrafts(){
  ensureOwner();const {data,error}=await client.from('ec_work_drafts').select('id,title,exam_type,mode,questions,shuffle_questions,created_at').eq('teacher_id',owner).order('created_at',{ascending:false}).limit(100);if(error)throw error;$('drafts').replaceChildren();
- for(const d of data||[]){const box=mk('div',undefined,'builder-item');box.append(mk('strong',d.title),mk('p',d.exam_type.toUpperCase()+' · '+d.questions.length+' заданий · '+(d.mode==='control'?'Контрольная':'Тренировка'),'small'));const actions=mk('div',undefined,'builder-actions');actions.append(button('Открыть копию',()=>run(async()=>{if(selected.length&&!confirm('Заменить несохранённую подборку?'))return;$('exam').value=d.exam_type;lastExam=d.exam_type;$('title').value='';$('mode').value=d.mode;$('shuffle').checked=d.shuffle_questions;selected=d.questions.slice();renderSelected();await loadBank();notice('Открыта копия. Сохранение создаст новый черновик.');})),button('Удалить черновик',()=>run(async()=>{if(!confirm('Удалить этот черновик? Если работа уже назначена, удаление будет запрещено.'))return;const {error}=await client.from('ec_work_drafts').delete().eq('id',d.id).eq('teacher_id',owner);if(error)throw error;await loadDrafts();notice('Черновик удалён.');})));box.append(actions);box.append(await assignmentPanel(d));$('drafts').append(box);}
+ for(const d of data||[]){const box=mk('div',undefined,'builder-item');box.append(mk('strong',d.title),mk('p',d.exam_type.toUpperCase()+' · '+d.questions.length+' заданий · '+(d.mode==='control'?'Контрольная':'Тренировка'),'small'));const actions=mk('div',undefined,'builder-actions');actions.append(button('Открыть копию',()=>run(()=>openDraftCopy(d))),button('Удалить черновик',()=>run(async()=>{if(!confirm('Удалить этот черновик? Если работа уже назначена, удаление будет запрещено.'))return;const {error}=await client.from('ec_work_drafts').delete().eq('id',d.id).eq('teacher_id',owner);if(error)throw error;await loadDrafts();notice('Черновик удалён.');})));box.append(actions);box.append(await assignmentPanel(d));$('drafts').append(box);}
  if(!data?.length)$('drafts').append(mk('p','Пока нет сохранённых работ.','small'));
 }
 let timer;
