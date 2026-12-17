@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const base=path.join(__dirname,'../chemfit');
 const read=name=>fs.readFileSync(path.join(base,name),'utf8');
-function setup(saved={}){
+function setup(saved={},mutate=()=>{}){
   const root={innerHTML:''}, listeners={}, values=new Map([['chemfit-reactions-progress-v1',JSON.stringify(saved)]]);
   const reviewCount={textContent:''}, grid={appendChild(e){this.entry=e;}};
   const input={value:'',focus(){},selectionStart:0,selectionEnd:0,setSelectionRange(){}};
@@ -20,6 +20,7 @@ function setup(saved={}){
   const ctx=vm.createContext({window:{scrollTo(){}},document,localStorage,console,renderHome(){root.innerHTML='HOME';},
     cf87ReviewStart(){root.innerHTML='ORIGINAL REVIEW'},cf87Reviewable(){return []}});
   vm.runInContext(read('reactions-808.js'),ctx);
+  mutate(ctx.window);
   const trainer=read('reactions-trainer.js');
   // Expose state from the real module only in this VM.
   const end='  renderHome();\n})();';
@@ -164,4 +165,57 @@ test('atom count is conserved for all 1138 approved molecular equations (not a f
     });
     assert.deepEqual(plain(sides[0]),plain(sides[1]),r.id+' '+r.equation);
   }
+});
+
+const crypto=require('node:crypto');
+const denyIds=JSON.parse(read('excluded-ids.json'));
+const denied=JSON.parse(read('excluded-fingerprints.json'));
+function fingerprint(raw){
+  const sub='₀₁₂₃₄₅₆₇₈₉',from='АНОВСМКРТХЕУ',to='AHOBCMKPTXEY';
+  const s=String(raw).replace(/[₀-₉]/g,c=>String(sub.indexOf(c)))
+    .replace(/[АНОВСМКРТХЕУ]/g,c=>to[from.indexOf(c)])
+    .replace(/⟶|⟹|-->|->|⇒|=/g,'→').replace(/\s+|[↑↓]/g,'')
+    .replace(/\((?:конц\.?|разб\.?|изб\.?|нед\.?|р-?р|тв\.?|газ|ж|т|aq|s|l|g)(?:,(?:конц\.?|разб\.?|изб\.?|нед\.?|р-?р|тв\.?|газ|ж|т|aq|s|l|g))*\)/gi,'')
+    .replace(/→\[(?:t°?|нагревание|охлаждение|сплавление|расплав|электролиз|кат\.?|t°,расплав)\]/gi,'→')
+    .replace(/[·∙]/g,'⋅');
+  const sides=s.split('→');assert.equal(sides.length,2);assert(sides.every(Boolean));
+  const key=sides.map(side=>[...new Set(side.split('+').map(p=>p.replace(/^\d+/,'')))].sort().join('+')).join('→');
+  return crypto.createHash('sha256').update(key).digest('hex');
+}
+test('raw parts exactly match independently approved release; permanent exclusions and fingerprints',()=>{
+  const t=setup({},w=>{
+    assert.equal(w.CF_RX_DATA.length,1138);
+    assert.deepEqual(plain(w.CF_RX_POLICY.excludedIds),denyIds);
+    assert.equal(denyIds.length,60);
+    assert.deepEqual(Object.keys(denied.byId).sort(),[...denyIds].sort());
+    const blocked=new Set(Object.values(denied.byId).flat());
+    const overlaps={};
+    for(const row of w.CF_RX_DATA){
+      assert(!denyIds.includes(row.id),row.id);
+      const hash=fingerprint(row.equation);
+      if(blocked.has(hash)) overlaps[row.id]=hash;
+    }
+    assert.deepEqual(overlaps,denied.approvedExceptions);
+  });
+  assert.equal(t.api.all.length,1138);
+});
+test('all 60 permanently excluded IDs, unknown IDs, changed equations, missing manifest and mixed releases fail closed',()=>{
+  for(const id of denyIds){
+    const t=setup({},w=>{w.CF_RX_DATA[0]={...w.CF_RX_DATA[0],id};});
+    assert.equal(t.api.all.length,0,id);
+    assert.equal(t.rows.length,0);
+  }
+  for(const mutate of [
+    w=>{w.CF_RX_DATA[0]={...w.CF_RX_DATA[0],id:'EC-CH-NEW'};},
+    w=>{w.CF_RX_DATA[0]={...w.CF_RX_DATA[0],equation:w.CF_RX_DATA[1].equation};},
+    w=>{w.CF_RX_DATA[0]={...w.CF_RX_DATA[1]};},
+    w=>{w.CF_RX_DATA.pop();},
+    w=>{delete w.CF_RX_POLICY;},
+    w=>{w.CF_RX_DATA.push({...w.CF_RX_DATA[0],id:'EC-CH-NEW'});}
+  ]){
+    const t=setup({},mutate);assert.equal(t.api.all.length,0);assert.equal(t.rows.length,0);
+  }
+});
+test('blocked fingerprint is independent of ID, term order, spaces, subscripts and coefficients',()=>{
+  assert.equal(fingerprint('2H₂ + O₂ → 2H₂O'),fingerprint('O2+4H2 -> 4H2O'));
 });

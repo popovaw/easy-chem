@@ -4,11 +4,26 @@
   'use strict';
   // Банк утверждён экспертом; уровень и допуск определены в таблице, а не эвристикой.
   const allowedLevels=new Set(['easy','medium','pleasant']);
-  // Permanent expert exclusions; no equations stored here.
-  const excludedIds=new Set(["EC-CH-0031","EC-CH-0103","EC-CH-0167","EC-CH-0197","EC-CH-0204","EC-CH-0211","EC-CH-0234","EC-CH-0235","EC-CH-0248","EC-CH-0255","EC-CH-0263","EC-CH-0265","EC-CH-0266","EC-CH-0270","EC-CH-0271","EC-CH-0275","EC-CH-0279","EC-CH-0298","EC-CH-0299","EC-CH-0384","EC-CH-0436","EC-CH-0458","EC-CH-0545","EC-CH-0609","EC-CH-0660","EC-CH-0679","EC-CH-0738","EC-CH-0748","EC-CH-0762","EC-CH-0763","EC-CH-0764","EC-CH-0766","EC-CH-0768","EC-CH-0771","EC-CH-0777","EC-CH-0780","EC-CH-0781","EC-CH-0782","EC-CH-0791","EC-CH-0795","EC-CH-0803","EC-CH-0804","EC-CH-A087","EC-CH-A171","EC-CH-A183","EC-CH-A184","EC-CH-A212","EC-CH-A231","EC-CH-A232","EC-CH-A233","EC-CH-A234","EC-CH-A235","EC-CH-A287","EC-CH-A288","EC-CH-A318","EC-CH-A319","EC-CH-A320","EC-CH-A321","EC-CH-A322","EC-CH-A323"]);
-  window.CF_RX_DATA=(window.CF_RX_DATA||[]).filter(r=>r&& !excludedIds.has(r.id));
-  const all = (window.CF_RX_DATA || []).filter(r=>r.verified===true && r.expert==='Утвердить'
-    && r.equation && r.prompt && r.id && allowedLevels.has(r.level)).map(r=>({...r,rxLevel:r.level}));
+  // Fail closed: only the exact expert-approved manifest may enter exercises,
+  // alternatives or the review queue. Never construct this manifest from an import.
+  const policy=window.CF_RX_POLICY;
+  const validPolicy=policy && Array.isArray(policy.excludedIds) && Array.isArray(policy.fields) && policy.approved;
+  const excludedIds=new Set(validPolicy?policy.excludedIds:[]);
+  const approved=validPolicy?policy.approved:{};
+  const candidate=window.CF_RX_DATA;
+  const seenIds=new Set(),seenNumbers=new Set();
+  const validRow=r=>{
+    if(!r || excludedIds.has(r.id) || !Object.prototype.hasOwnProperty.call(approved,r.id)
+      || r.verified!==true || r.expert!=='Утвердить' || !r.equation || !r.prompt
+      || !allowedLevels.has(r.level) || seenIds.has(r.id) || seenNumbers.has(r.n)
+      || JSON.stringify(policy.fields.map(k=>r[k]))!==JSON.stringify(approved[r.id])) return false;
+    seenIds.add(r.id);seenNumbers.add(r.n);return true;
+  };
+  const validBank=validPolicy && Array.isArray(candidate) &&
+    candidate.length===Object.keys(approved).length && candidate.every(validRow);
+  if(!validBank) console.error('ChemFit: банк отклонён — не совпадает с утверждённым эталоном.');
+  window.CF_RX_DATA=validBank?candidate:[];
+  const all=window.CF_RX_DATA.map(r=>({...r,rxLevel:r.level}));
   const levels=[['easy','Попроще','Начни с понятных реакций'],['medium','Средненькие','Чуть больше условий и превращений'],['pleasant','Самые приятные','Для любителей химических головоломок']];
   const topics = ['Все темы','1 группа','2 группа','Алюминий','Цинк','Железо','Хром','Марганец','Другие металлы','Галогены','Сера','Азот','Фосфор','Углерод','Кремний','Кислород','Водород'];
   const storeKey = 'chemfit-reactions-progress-v1';
