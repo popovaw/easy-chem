@@ -7,7 +7,7 @@ const queueMode=new URLSearchParams(location.search).get('view')==='review';
 let owner=null,rows=[],links=[],groups=[],publications=[],page=0,chosenTopic=null,generation=0,timer;
 const labels={correct:'Верно',incorrect:'Ошибка',pending:'Нужна проверка',excluded:'Не учитывать'};
 const track=r=>r.exam_type==='ege'?'ЕГЭ':'ОГЭ';
-const person=r=>r.student_id?(links.find(l=>l.student_id===r.student_id&&l.exam_type===r.exam_type)?.student_name||'Ученик '+r.student_id.slice(0,6)):(r.guest_name||'Гость')+' (по ссылке)';
+const person=r=>r.student_id?(links.find(l=>l.student_id===r.student_id&&l.exam_type===r.exam_type)?.student_name||links.find(l=>l.student_id===r.student_id&&l.student_name)?.student_name||'Ученик '+r.student_id.slice(0,6)):(r.guest_name||'Гость')+' (по ссылке)';
 const key=r=>r.exam_type+'|'+r.task_no+'|'+r.topic;
 const personKey=r=>r.student_id||'guest:'+r.submission_id;
 if(queueMode){document.title='На проверку · Easy-Chem';$('page-heading').textContent='На проверку';$('page-intro').textContent='Тесты проверяются автоматически. Здесь только работы, требующие внимания.';document.querySelectorAll('[data-analytics]').forEach(e=>e.hidden=true);$('queue-panel').hidden=false;}

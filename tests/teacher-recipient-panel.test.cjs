@@ -26,36 +26,44 @@ function setup({links=[],groups=[],members=[],confirm=true}={}){
 }
 const draft={id:'draft',exam_type:'oge',questions:[{answerMode:'set'}]};
 const l=(id,exam_type,status='accepted')=>({teacher_id:'teacher',student_id:id,student_name:'Учебный '+id,exam_type,status});
-test('screenshot case: EGE student and OGE work show exact explanation, no empty recipient control',async()=>{
+test('OGE work can be sent to an accepted EGE student',async()=>{
  const t=setup({links:[l('test','ege')]});
- const panel=await t.panel(draft);
- assert(texts(panel).some(x=>x.includes('ЕГЭ')&&x.includes('ОГЭ')));
- assert.equal(queryNodes(panel,n=>n.tag==='select').length,0);
- assert.equal(buttons(panel,'Назначить').length,0);
- assert.equal(buttons(panel,'Создать ссылку без регистрации').length,1);
- assert.equal(queryNodes(panel,n=>n.href==='/account/?role=teacher#link-section').length,1);
- assert.equal(t.writes.length,0);
+ const panel=await t.panel(draft),picker=queryNodes(panel,n=>n.tag==='select')[0],send=buttons(panel,'Назначить')[0];
+ assert.deepEqual(picker.children.map(n=>n.value),['','s:test']);
+ assert(picker.children[1].text.includes('ЕГЭ'));
+ assert(send.disabled);
+ picker.value='s:test';picker.events.change();await send.click();
+ assert.equal(t.writes[0].rows[0].student_id,'test');
+ assert.equal(t.writes[0].rows[0].draft_id,'draft');
+});
+test('EGE work can be sent to an accepted OGE student; duplicate accepted links are merged',async()=>{
+ const t=setup({links:[l('a','oge'),l('a','ege'),l('b','oge'),l('b','ege','pending')]});
+ const panel=await t.panel({...draft,exam_type:'ege'}),picker=queryNodes(panel,n=>n.tag==='select')[0],send=buttons(panel,'Назначить')[0];
+ assert.deepEqual(picker.children.map(n=>n.value),['','s:a','s:b']);
+ assert(picker.children[1].text.includes('ЕГЭ')&&picker.children[1].text.includes('ОГЭ'));
+ picker.value='s:b';picker.events.change();await send.click();
+ assert.equal(t.writes[0].rows.length,1);assert.equal(t.writes[0].rows[0].student_id,'b');
 });
 test('pending pupil is explained and cannot appear as assignable',async()=>{
  const panel=await setup({links:[l('pending','oge','pending')]}).panel(draft);
  assert(texts(panel).some(x=>x.includes('Ожидают подтверждения: 1')));
  assert.equal(buttons(panel,'Назначить').length,0);
 });
-test('accepted students and only nonempty matching classes, select required; assignment writes matching student only',async()=>{
+test('all accepted students and nonempty classes regardless of work exam, no pending recipients',async()=>{
  const t=setup({links:[l('a','oge'),l('b','ege'),l('c','oge','pending')],
- groups:[{id:'group',name:'Группа',teacher_id:'teacher',exam_type:'oge'},{id:'empty',name:'Пусто',teacher_id:'teacher',exam_type:'oge'}],
- members:[{class_id:'group',teacher_id:'teacher',exam_type:'oge',student_id:'a'}, {class_id:'group',teacher_id:'teacher',exam_type:'oge',student_id:'c'}]});
+ groups:[{id:'group',name:'Группа',teacher_id:'teacher',exam_type:'ege'},{id:'empty',name:'Пусто',teacher_id:'teacher',exam_type:'oge'}],
+ members:[{class_id:'group',teacher_id:'teacher',exam_type:'ege',student_id:'b'}, {class_id:'group',teacher_id:'teacher',exam_type:'ege',student_id:'c'}]});
  const panel=await t.panel(draft),select=queryNodes(panel,n=>n.tag==='select')[0],send=buttons(panel,'Назначить')[0];
- assert.deepEqual(select.children.map(n=>n.value),['','s:a','c:group']);
+ assert.deepEqual(select.children.map(n=>n.value),['','s:a','s:b','c:group']);
  assert(send.disabled);
  select.value='c:group';select.events.change();assert(!send.disabled);
  await send.click();
  assert.equal(t.writes.length,1);assert.equal(t.writes[0].table,'ec_assigned_works');
  assert.equal(t.writes[0].rows.length,1);
- assert.equal(t.writes[0].rows[0].student_id,'a');
+ assert.equal(t.writes[0].rows[0].student_id,'b');
  assert.equal(t.writes[0].rows[0].class_id,'group');
 });
-test('written assignments do not show guest link when recipient missing',async()=>{
+test('written assignments do not show guest link',async()=>{
  const t=setup({links:[l('test','ege')]});
  const p=await t.panel({...draft,questions:[{answerMode:'file',maxPoints:2}]});
  assert.equal(buttons(p,'Создать ссылку без регистрации').length,0);
