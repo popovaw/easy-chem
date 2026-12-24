@@ -19,3 +19,4 @@ body.student-mode .topbar,.student-demo-disclaimer,.eg-kicker:empty,.cabinet-hea
 .eg-hero .eg-button,.cabinet-hero .cabinet-button.primary{background:white!important;color:#341c90!important;border-color:white!important}
 .cabinet-hero .cabinet-button.outline{background:transparent!important;border-color:rgba(255,255,255,.6)!important;color:white!important}
 @media(max-width:640px){.ege-clean #sidebar{padding:10px 12px 0!important}.ege-clean #nav .nav-link{font-size:13px;padding:8px 10px!important}.ege-clean #app-content{padding:18px 12px 40px!important}}
+.ege-clean .eg-hero .eg-button[data-action="start-daily"]{background:#fff!important;color:#341c90!important;border-color:#fff!important}
