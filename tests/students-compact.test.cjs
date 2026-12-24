@@ -25,7 +25,7 @@ async function setup({invites=[],links=[],classes=[],members=[]}={}){
   vm.createContext(sandbox);
   const marker='  if (!cloud?.configured) show';
   assert(code.includes(marker));
-  vm.runInContext(code.slice(0,code.indexOf(marker))+"profile={role:'teacher'};globalThis.render=renderLinks;})();",sandbox);
+  vm.runInContext(code.slice(0,code.indexOf(marker))+"loadedUser='teacher';profile={role:'teacher'};globalThis.render=renderLinks;})();",sandbox);
   await sandbox.render();
   const section=byId('link-section');
   async function click(btn){assert(btn);btn.handlers.click();for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));assert(!byId('notice').textContent.includes('Не получилось'),byId('notice').textContent);}

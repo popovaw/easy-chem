@@ -1,0 +1,98 @@
+/* Easy-Chem: one calm interface, with one place for every action. */
+:root{--ec-bg:#f7f7fa;--ec-surface:#fff;--ec-text:#211d30;--ec-muted:#70697f;--ec-line:#e7e3ee;--ec-accent:#341c90;--ec-accent-dark:#29136f;--ec-soft:#f1edf9;--ec-radius:16px}
+body{background:var(--ec-bg);color:var(--ec-text)}
+[hidden]{display:none!important}
+a{color:var(--ec-accent)}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #b7a4e8;outline-offset:3px}
+.ec-header,.account-header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--ec-line);padding:0 max(18px,calc((100vw - 1020px)/2));min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.ec-header a,.account-header a{color:var(--ec-text);text-decoration:none;font-weight:700;font-size:14px}
+.ec-header .ec-brand,.account-header .ec-brand{display:inline-flex;align-items:center;gap:9px;font-size:20px;letter-spacing:-.04em;white-space:nowrap}
+.ec-brand img{width:34px;height:34px;border-radius:10px;display:block}
+.ec-header a:hover,.account-header a:hover{color:var(--ec-accent)}
+.ec-header-actions{display:flex;align-items:center;gap:16px}
+.ec-header .ec-profile{font-weight:650;color:var(--ec-accent);border:1px solid var(--ec-line);border-radius:11px;padding:9px 13px}
+.ec-page,.builder,.account-layout{width:min(100%,1020px);max-width:none;margin:0 auto;padding:30px 18px 64px}
+.account-layout{display:block!important;max-width:1020px!important;margin:0 auto!important}
+.account-layout .account-intro{display:none}
+.account-layout>.account-card{padding:0;border:none;box-shadow:none;border-radius:0;background:transparent}
+.ec-auth-card{max-width:490px;margin:35px auto;background:#fff;border:1px solid var(--ec-line);border-radius:var(--ec-radius);padding:28px}
+.ec-auth-card h1{font-size:27px;margin:0 0 20px;letter-spacing:-.03em}
+.ec-page h1,.builder h1,#profile-view h1{font-size:clamp(26px,4vw,37px);letter-spacing:-.04em;line-height:1.15;margin:0 0 8px}
+.ec-page h2,.builder h2,#profile-view h2{font-size:clamp(19px,2.5vw,23px);line-height:1.25;letter-spacing:-.025em;margin:0 0 12px}
+.ec-page h3,.builder h3,#profile-view h3{font-size:17px;margin:0 0 8px}
+.ec-page p,.builder p,#profile-view p{line-height:1.5}
+.ec-subtitle,.small{color:var(--ec-muted)}
+.ec-heading{margin:0 0 24px}
+.ec-heading h1{margin-bottom:6px}
+.ec-heading p{color:var(--ec-muted);margin:0;font-size:15px}
+.ec-panel,.account-card,.builder .account-card,.ec-action{background:#fff;border:1px solid var(--ec-line);border-radius:var(--ec-radius);box-shadow:none;padding:20px}
+.builder .account-card{margin:14px 0}
+.ec-panel{margin-bottom:16px}
+.ec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ec-action{display:flex;flex-direction:column;text-decoration:none;color:var(--ec-text);gap:7px;min-height:116px;transition:border-color .15s,background .15s}
+.ec-action:hover{border-color:#b7a4e8;background:#fcfbff}
+.ec-action strong{font-size:20px;line-height:1.2;letter-spacing:-.025em}
+.ec-action small{font-size:14px;line-height:1.45;color:var(--ec-muted)}
+.ec-action.ec-primary{background:var(--ec-accent);color:white;border-color:var(--ec-accent)}
+.ec-action.ec-primary small{color:#eee7ff}
+.ec-action.ec-primary:hover{background:var(--ec-accent-dark)}
+.ec-action .ec-arrow{font-size:22px;align-self:flex-end;margin-top:auto;color:inherit}
+.ec-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ec-list-link{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--ec-line);text-decoration:none;color:var(--ec-text);font-weight:650}
+.ec-list-link:last-child{border-bottom:0}
+.ec-list-link span{color:var(--ec-muted);font-size:14px;font-weight:400}
+.ec-link{color:var(--ec-accent);font-weight:650;font-size:14px}
+.ec-note{margin:8px 0 0;color:var(--ec-muted);font-size:14px}
+.ec-success{border:1px solid #b7d8c4;background:#f0faf3;color:#22613c;padding:16px 18px;border-radius:14px;margin:0 0 18px}
+.ec-success strong{display:block;font-size:19px}
+.ec-success p{margin:5px 0 0;color:#285c3c}
+.ec-status-pill{display:inline-block;font-size:12px;color:var(--ec-muted);font-weight:600;border-radius:999px;background:var(--ec-soft);padding:5px 9px}
+.ec-work-list{display:grid;gap:10px;margin-top:12px}
+.ec-work-row{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid var(--ec-line);border-radius:14px;background:white;padding:15px 18px}
+.ec-work-row h2,.ec-work-row h3{margin:0 0 5px!important;font-size:18px!important}
+.ec-work-row p{margin:0;color:var(--ec-muted);font-size:13px}
+.ec-work-row .button{margin:0;flex:none}
+.ec-work-row .ec-link{flex:none;text-decoration:none}
+.ec-form-grid{display:grid;grid-template-columns:150px 150px minmax(0,1fr);gap:12px;align-items:end}
+.ec-form-grid label{margin:0}
+.ec-collapse{border:1px solid var(--ec-line);border-radius:12px;margin:12px 0;padding:12px 16px;background:#fff}
+.ec-collapse>summary{cursor:pointer;font-size:15px;font-weight:650;color:var(--ec-text)}
+.ec-collapse>summary:hover{color:var(--ec-accent)}
+.ec-collapse[open]>summary{padding-bottom:12px}
+.ec-quiet{color:var(--ec-muted);font-size:13px;margin:8px 0}
+.button{border-radius:10px;border-color:var(--ec-line);font-size:14px;font-weight:650;padding:11px 15px;background:white;color:var(--ec-accent);margin:5px 5px 5px 0;box-shadow:none}
+.button.primary{background:var(--ec-accent);border-color:var(--ec-accent);color:#fff}
+.button:disabled{cursor:not-allowed;opacity:.48}
+input:not([type=radio]):not([type=checkbox]),select,.builder textarea{border:1px solid #dcd7e6;border-radius:10px;min-height:42px;padding:10px 12px}
+label{margin:12px 0;font-size:14px}
+.notice{margin:0 0 16px;padding:11px 14px;border-radius:11px}
+.builder #notice:empty{display:none}
+.builder-item{border-top:1px solid var(--ec-line);padding:14px 0}
+.builder-body{line-height:1.55;font-size:15px}
+.builder-actions{gap:8px}
+.builder .button{margin:4px 4px 4px 0}
+.ec-selected{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ec-draft-row{border-bottom:1px solid var(--ec-line);padding:12px 0}
+.ec-draft-row>summary{display:list-item;cursor:pointer;font-weight:650;padding:5px 0}
+.ec-draft-row>summary small{display:block;color:var(--ec-muted);font-weight:400;margin:4px 0 0 17px}
+.ec-draft-row:last-child{border-bottom:0}
+.ec-draft-row .builder-actions{margin:12px 0 6px}
+#link-section{border:0;padding:0;margin:0}
+#link-section .students-heading h3{font-size:24px}
+#profile-settings{border:0;padding:0;background:none}
+#profile-settings>summary{display:none}
+.student-profile{margin:8px 0;border-color:var(--ec-line);border-radius:12px;background:white}
+.student-profile summary{padding:2px 0;font-size:15px}
+.invite-card{background:white;border-color:var(--ec-line);border-radius:14px}
+.invite-main .button{min-height:40px}
+.ec-settings{max-width:620px}
+.ec-settings .section{border:0;padding:0;margin:16px 0}
+.ec-header [data-install-app]{display:none}
+.ec-landing{max-width:850px;margin:0 auto;padding-top:55px}
+.ec-landing .ec-grid{margin-top:30px}
+.ec-landing .ec-action{min-height:148px;padding:24px}
+.ec-landing h1{font-size:clamp(32px,5vw,50px);max-width:700px}
+.ec-landing .ec-study-links{margin-top:25px;display:flex;gap:18px;flex-wrap:wrap}
+.ec-landing footer{margin-top:48px;color:var(--ec-muted);font-size:13px}
+@media(max-width:650px){.ec-header,.account-header{min-height:56px;padding:0 14px;gap:8px}.ec-header .ec-brand,.account-header .ec-brand{font-size:18px}.ec-brand img{width:31px;height:31px}.ec-header-actions{gap:10px}.ec-page,.builder,.account-layout{padding:20px 13px 45px}.ec-grid,.ec-form-grid{grid-template-columns:1fr}.ec-panel,.account-card,.builder .account-card,.ec-action{padding:16px;border-radius:14px}.ec-auth-card{padding:20px;margin:15px auto}.ec-action{min-height:90px}.ec-action strong{font-size:18px}.ec-action .ec-arrow{display:none}.ec-work-row{align-items:flex-start;padding:14px;gap:9px;flex-wrap:wrap}.ec-work-row .button{min-height:40px}.ec-landing{padding-top:30px}.ec-landing .ec-grid{margin-top:22px}.ec-landing .ec-action{min-height:98px;padding:18px}}
+
+.ec-brand-mark{display:grid;place-items:center;width:34px;height:34px;color:white;background:var(--ec-accent);font-size:22px;line-height:1;font-weight:600;letter-spacing:-.06em;border-radius:2px}.ec-landing h1{color:var(--ec-accent)}.ec-header{border-top:3px solid var(--ec-accent)}

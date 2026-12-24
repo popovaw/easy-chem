@@ -1,79 +1,27 @@
-<!doctype html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#351d93">
-  <title>Мой кабинет · Easy-Chem</title>
-  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="/account/account.css?v=20261217">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/assets/cloud-config.js"></script>
-  <script src="/assets/cloud.js"></script>
-  <script src="/account/account.js?v=20261217" defer></script>
-  <script src="/assets/pwa-ui.js" defer></script>
-</head>
-<body data-easy-home>
-  <header class="account-header"><a href="/">♡ Easy-Chem</a><span>Учимся без страха ошибиться</span></header>
-  <main class="account-layout">
-    <section class="account-intro">
-      <span class="eyebrow">ЛИЧНОЕ ПРОСТРАНСТВО</span>
-      <h1>Здесь живёт твой прогресс 💜</h1>
-      <p>Тренажёры остаются бесплатными. Аккаунт нужен, чтобы сохранять результаты в облаке и связываться с учителем или репетитором.</p>
-      <ul><li>Ошибки видишь прежде всего ты — это материал для роста.</li><li>ОГЭ, ЕГЭ и ChemFit на одном сайте.</li><li>Можно заниматься с телефона, добавив Easy-Chem на главный экран.</li></ul>
-      <a href="/oge/">Попробовать без регистрации</a>
-    </section>
-    <section class="account-card" aria-live="polite">
-      <p id="notice" class="notice" hidden></p>
-      <div id="not-configured" hidden>
-        <h2>Облачное подключение готовится</h2>
-        <p>Сайт работает в пробном режиме. Для сохранения между устройствами нужно указать публичный ключ Supabase и применить схему таблиц.</p>
-        <a class="button" href="/oge/">Перейти к ОГЭ</a>
-      </div>
-      <div id="auth-view" hidden>
-        <div class="tabs" role="tablist"><button type="button" class="active" data-tab="signup">Создать аккаунт</button><button type="button" data-tab="signin">Уже есть аккаунт</button></div>
-        <form id="auth-form">
-          <div id="signup-fields">
-            <label>Как тебя называть?<input id="full-name" name="full_name" autocomplete="name" maxlength="100" placeholder="Например, Саша" required></label>
-            <fieldset><legend>Для кого кабинет?</legend><label class="choice"><input type="radio" name="role" value="student" checked> Я ученик</label><label class="choice"><input type="radio" name="role" value="teacher"> Я преподаватель / репетитор</label></fieldset>
-            <fieldset id="signup-exam"><legend>К какому экзамену готовимся?</legend><label class="choice"><input type="radio" name="exam" value="oge" checked> ОГЭ</label><label class="choice"><input type="radio" name="exam" value="ege"> ЕГЭ</label></fieldset>
-          </div>
-          <label>Электронная почта<input id="email" name="email" type="email" autocomplete="email" required></label>
-          <label>Пароль<input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required><small>Не меньше 8 символов. Не сообщай пароль даже преподавателю.</small></label>
-          <button class="button primary" type="submit" id="submit-auth">Зарегистрироваться</button>
-        </form>
-        <button class="text-button" type="button" id="forgot-password" hidden>Забыли пароль?</button>
-        <p class="small">Если придёт письмо, подтвердите адрес. Мы не отключаем подтверждение почты ради удобства.</p>
-      </div>
-      <div id="recovery-view" hidden>
-        <h2>Придумайте новый пароль</h2>
-        <form id="recovery-form">
-          <label>Новый пароль<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
-          <label>Повторите пароль<input id="repeat-password" type="password" autocomplete="new-password" minlength="8" required></label>
-          <button class="button primary" type="submit">Сохранить новый пароль</button>
-        </form>
-        <button class="text-button" type="button" id="cancel-recovery">Отмена и выход</button>
-      </div>
-      <div id="profile-view" hidden>
-        <nav id="teacher-nav" class="teacher-nav" aria-label="Рабочее пространство" hidden><a class="button muted" href="#home">Кабинет</a><a class="button muted" href="#profile-settings">Настройки</a></nav><section id="teacher-home" hidden><h1>Рабочий кабинет</h1><a class="teacher-create" href="/teacher/builder.html">＋ Создать работу<small>Новая или из сохранённых</small></a><div class="teacher-grid"><a href="/teacher/reports.html?view=review"><strong>На проверку</strong><small>Только работы, требующие внимания</small></a><a href="#link-section"><strong>Мои ученики</strong><small>Ученики, классы и приглашения</small></a><a href="/teacher/builder.html?view=library"><strong>Мои работы</strong><small>Черновики и выданные работы</small></a><a href="/teacher/reports.html"><strong>Аналитика</strong><small>Успеваемость и ошибки</small></a></div></section>
-        <span class="eyebrow">АККАУНТ ПОДКЛЮЧЁН</span><h2 id="greeting">С возвращением!</h2>
-        <p class="small" id="account-email"></p>
-        <details id="profile-settings" open><summary>Настройки профиля</summary><form id="profile-form">
-          <label>Имя<input name="full_name" id="profile-name" maxlength="100" required></label>
-          <label id="profile-exam-label">Мой экзамен<select id="profile-exam" name="target_exam"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label>
-          <label>Моя роль<select id="profile-role" name="role"><option value="student">Ученик</option><option value="teacher">Преподаватель / репетитор</option></select></label>
-          <button type="submit" class="button muted">Сохранить профиль</button>
-        </form></details>
-        <div class="section" id="link-section"></div><div class="section" id="personal-tools"><a class="button muted" href="/account/practice.html">Моя динамика самостоятельной подготовки</a><a id="student-works-link" class="button primary" href="/account/works.html" hidden>Задания учителя</a><a id="teacher-builder-link" class="button primary" href="/teacher/builder.html" hidden>Конструктор работ преподавателя</a></div>
-        <div class="section" id="cloud-tools"><h3>Мой прогресс в облаке</h3><p class="small">При ответах прогресс сохраняется автоматически, когда вы вошли в аккаунт и есть интернет. При первом подключении старые результаты можно перенести отдельно.</p>
-          <button class="button" type="button" id="backup-button">Сохранить результаты с этого устройства</button>
-          <button class="button muted" type="button" id="restore-button">Восстановить из облака</button></div>
-        <a class="button primary" id="continue-link" href="/oge/">Продолжить учёбу</a>
-        <button class="text-button" type="button" id="signout-button">Выйти из аккаунта</button>
-      </div>
-    </section>
-  </main>
-</body>
-</html>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#341c90"><title>Мой кабинет · Easy-Chem</title><link rel="icon" href="/assets/icon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="/account/account.css"><link rel="stylesheet" href="/assets/portal.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/assets/cloud-config.js"></script><script src="/assets/cloud.js"></script><script src="/account/account.js?v=20261224" defer></script><script src="/assets/pwa-ui.js" defer></script></head>
+<body data-easy-home><header class="ec-header"><a class="ec-brand" id="portal-home-link" href="/?choose=1"><span class="ec-brand-mark" aria-hidden="true">Ec</span>Easy-Chem</a><a id="portal-profile-link" class="ec-profile" href="#profile-settings" hidden>Профиль</a></header>
+<main class="account-layout"><section class="account-card">
+<p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+<div id="not-configured" class="ec-auth-card" hidden><h1>Подключение недоступно</h1><p>Попробуй войти позже. Тренажёры доступны без регистрации.</p><a class="button primary" href="/?choose=1">На главную</a></div>
+<div id="auth-view" class="ec-auth-card" hidden><h1>Личный кабинет</h1><div class="tabs" role="tablist"><button type="button" data-tab="signin">Войти</button><button type="button" data-tab="signup">Регистрация</button></div><form id="auth-form">
+<div id="signup-fields"><label>Имя<input id="full-name" name="full_name" autocomplete="name" maxlength="100" required></label><fieldset><legend>Кто вы?</legend><label class="choice"><input type="radio" name="role" value="student" checked> Ученик</label><label class="choice"><input type="radio" name="role" value="teacher"> Преподаватель</label></fieldset><fieldset id="signup-exam"><legend>Экзамен</legend><label class="choice"><input type="radio" name="exam" value="oge" checked> ОГЭ</label><label class="choice"><input type="radio" name="exam" value="ege"> ЕГЭ</label></fieldset></div>
+<label>Электронная почта<input id="email" name="email" type="email" autocomplete="email" required></label><label>Пароль<input id="password" name="password" type="password" minlength="8" autocomplete="current-password" required></label><button class="button primary" type="submit" id="submit-auth">Войти</button></form><button class="text-button" type="button" id="forgot-password" hidden>Забыли пароль?</button><a class="ec-link" href="/?choose=1">Без регистрации</a></div>
+<div id="recovery-view" class="ec-auth-card" hidden><h1>Новый пароль</h1><form id="recovery-form"><label>Новый пароль<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label><label>Повторите пароль<input id="repeat-password" type="password" autocomplete="new-password" minlength="8" required></label><button class="button primary" type="submit">Сохранить пароль</button></form><button class="text-button" type="button" id="cancel-recovery">Отмена и выход</button></div>
+<div id="profile-view" hidden>
+<section id="teacher-home" hidden><div class="ec-heading"><h1>Рабочий кабинет</h1><p id="teacher-greeting"></p></div>
+<div class="ec-grid"><a class="ec-action ec-primary" href="/teacher/builder.html"><strong>Создать работу</strong><small>Из банка или своих заданий</small><span class="ec-arrow" aria-hidden="true">→</span></a><a class="ec-action" href="/teacher/reports.html?view=review"><strong>На проверку</strong><small id="teacher-queue-summary">Письменные решения</small><span class="ec-arrow" aria-hidden="true">→</span></a></div>
+<section class="ec-panel" style="margin-top:16px"><a class="ec-list-link" href="/teacher/builder.html?view=library">Мои работы <span aria-hidden="true">→</span></a><a class="ec-list-link" href="#link-section">Ученики и классы <span id="teacher-student-summary" aria-hidden="true">→</span></a><a class="ec-list-link" href="/teacher/reports.html">Результаты <span aria-hidden="true">→</span></a></section></section>
+<section id="student-home" hidden><div class="ec-heading"><h1 id="student-greeting">Привет!</h1><p>Каждый маленький шаг ведёт тебя к большой цели.</p></div>
+<div id="student-completion" class="ec-success" hidden></div>
+<section class="ec-panel" aria-labelledby="student-assignments-title"><div class="ec-row"><h2 id="student-assignments-title">Задания преподавателя</h2><a id="student-works-link" class="ec-link" href="/account/works.html">Все работы</a></div><div id="student-work-preview" aria-live="polite"><p class="ec-note">Загружаем задания…</p></div></section>
+<div class="ec-grid"><a class="ec-action ec-primary" href="#study"><strong>Подготовка</strong><small>ОГЭ, ЕГЭ и ChemFit</small><span class="ec-arrow" aria-hidden="true">→</span></a><a class="ec-action" href="/account/practice.html" id="student-progress-link"><strong>Мой прогресс</strong><small>Результаты самостоятельных тренировок</small><span class="ec-arrow" aria-hidden="true">→</span></a></div></section>
+<section id="study-page" hidden><div class="ec-heading"><h1>Самостоятельная подготовка</h1></div><div class="ec-grid"><a class="ec-action" id="study-oge" href="/oge/?mode=student"><strong>ОГЭ</strong><small>Решать задачи и повторять теорию</small><span class="ec-arrow" aria-hidden="true">→</span></a><a class="ec-action" id="study-ege" href="/ege/?mode=student"><strong>ЕГЭ</strong><small>Задания по номерам и повторение</small><span class="ec-arrow" aria-hidden="true">→</span></a><a class="ec-action" href="/chemfit/"><strong>ChemFit</strong><small>Карточки и уравнения реакций</small><span class="ec-arrow" aria-hidden="true">→</span></a></div></section>
+<section id="links-page" hidden><div id="link-section"></div></section>
+<section id="settings-page" class="ec-settings" hidden><div class="ec-heading"><h1>Профиль</h1><p id="account-email"></p></div><div class="ec-panel"><details id="profile-settings" open><summary>Настройки профиля</summary><form id="profile-form"><label>Имя<input name="full_name" id="profile-name" maxlength="100" required></label><label id="profile-exam-label">Экзамен<select id="profile-exam" name="target_exam"><option value="oge">ОГЭ</option><option value="ege">ЕГЭ</option></select></label><select id="profile-role" name="role" hidden aria-hidden="true" tabindex="-1"><option value="student">Ученик</option><option value="teacher">Преподаватель</option></select><button type="submit" class="button primary">Сохранить</button></form></details></div>
+<div id="personal-tools" class="ec-panel"><a class="ec-list-link" href="#link-section">Преподаватели и учебные группы <span aria-hidden="true">→</span></a></div>
+<details id="cloud-tools" class="ec-collapse"><summary>Синхронизация и резервная копия</summary><p class="small">Прогресс сохраняется автоматически при входе и наличии интернета. Восстановление заменяет локальные данные.</p><button class="button" type="button" id="backup-button">Сохранить локальный прогресс</button><button class="button muted" type="button" id="restore-button">Восстановить из облака</button></details>
+<details class="ec-collapse"><summary>На телефон</summary><button class="button" type="button" data-install-app>Добавить на главный экран</button></details>
+<button class="text-button" type="button" id="signout-button">Выйти из аккаунта</button></section>
+<!-- Compatibility anchor for existing account code; never shown as a separate button. -->
+<a id="continue-link" href="/oge/?mode=student" hidden></a>
+</div></section></main></body></html>

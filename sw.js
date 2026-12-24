@@ -1,12 +1,12 @@
 /* Public learning files only. Never cache auth, API or student submissions. */
-const CACHE_NAME = 'easy-chem-static-v12';
+const CACHE_NAME = 'easy-chem-static-v13';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
-  '/assets/site.css', '/assets/brand-overrides.css', '/assets/hub.css', '/assets/home-progress.js', '/assets/entry-preferences.js',
+  '/assets/portal.css', '/assets/portal-home.js', '/assets/trainer-clean.css', '/assets/site.css', '/assets/brand-overrides.css', '/assets/hub.css', '/assets/home-progress.js', '/assets/entry-preferences.js',
   '/assets/cloud-config.js', '/assets/cloud.js',
   '/assets/heritage-logo.jpeg', '/assets/quiz-ui.js', '/assets/quiz-ui.css', '/assets/pwa-ui.js', '/assets/pwa-chrome.css',
   '/assets/icon.svg', '/assets/icon-192.png', '/assets/icon-512.png',
-  '/assets/apple-touch-icon.png', '/ege/', '/student/', '/teacher/',
+  '/assets/apple-touch-icon.png', '/ege/',
   '/ege/app.css','/ege/ege.css','/ege/ege.js','/ege/chem-utils.js','/ege/question-layout.js',
   '/oge/', '/oge/app.css', '/oge/student.css', '/oge/student-cabinet.css',
   '/oge/app.js', '/oge/mobile-quiz.js', '/oge/mobile-quiz.css', '/oge/chem-utils.js', '/oge/bank-approved.js', '/oge/bank-fipi-approved.js', '/oge/answer-utils.js',
@@ -30,7 +30,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.includes('bank-review') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/account/')) return;
+  if (url.pathname.includes('bank-review') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/account/') || url.pathname.startsWith('/teacher/') || url.pathname.startsWith('/student/')) return;
 
   const eligible = url.pathname.endsWith('/') || /\.(html|js|css|svg|png|jpe?g|webmanifest)$/.test(url.pathname);
   if (!eligible) return;

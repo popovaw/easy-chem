@@ -30,56 +30,27 @@
     {id:"results",name:"Результаты",icon:"results"},
     {id:"contributions",name:"Мой вклад в базу",icon:"sparkle"}
   ];
-  const initialState = () => ({
-    classes:[
-      {id:"cl-a",name:"9А · Химия",studentIds:["s1","s2","s3"],code:"X9A-26"},
-      {id:"cl-b",name:"9Б · Химия",studentIds:["s4","s5","s6"],code:"X9B-26"},
-      {id:"cl-o",name:"Группа подготовки к ОГЭ",studentIds:[],code:"OGE-26"}
-    ],
-    students:[
-      {id:"s1",name:"Алина К.",type:"class",classId:"cl-a"},
-      {id:"s2",name:"Марк П.",type:"class",classId:"cl-a"},
-      {id:"s3",name:"Дарья Л.",type:"class",classId:"cl-a"},
-      {id:"s4",name:"Никита В.",type:"class",classId:"cl-b"},
-      {id:"s5",name:"Мила Р.",type:"class",classId:"cl-b"},
-      {id:"s6",name:"София Д.",type:"class",classId:"cl-b"},
-      {id:"s7",name:"Полина Б.",type:"individual",classId:null},
-      {id:"s8",name:"Илья С.",type:"individual",classId:null}
-    ],
-    requests:[{id:"req-1",name:"Егор Н.",type:"class",classId:"cl-a"}],
-    tests:[
-      {id:"t1",title:"Ионные уравнения",topic:"Задание 14",questions:12,source:"bank",edited:"Сегодня"},
-      {id:"t2",title:"Электролиты и диссоциация",topic:"Задание 13",questions:8,source:"bank",edited:"Вчера"},
-      {id:"t3",title:"Химический эксперимент",topic:"Задание 16",questions:10,source:"bank",edited:"14 ноября"},
-      {id:"t4",title:"Реакции ионов: моя подборка",topic:"Задание 14",questions:6,source:"own",edited:"13 ноября"}
-    ],
-    assignments:[
-      {id:"as1",testId:"t1",targetType:"class",targetId:"cl-a",mode:"control",completed:2,total:3,published:false,due:"20 ноября",created:"16 ноября"},
-      {id:"as2",testId:"t2",targetType:"class",targetId:"cl-b",mode:"practice",completed:3,total:3,published:true,due:"Без срока",created:"14 ноября"},
-      {id:"as3",testId:"t3",targetType:"student",targetId:"s7",mode:"control",completed:1,total:1,published:false,due:"18 ноября",created:"15 ноября"}
-    ],
-    ownQuestions:[],
-    submissions:[
-      {id:"sb1",title:"Авторское задание № 1 · Ионные уравнения",status:"approved"},
-      {id:"sb2",title:"Авторское задание № 2 · Электролиты",status:"approved"},
-      {id:"sb3",title:"Авторское задание № 3 · Качественные реакции",status:"approved"},
-      {id:"sb4",title:"Авторское задание № 4 · Химический эксперимент",status:"review"},
-      {id:"sb5",title:"Авторское задание № 5 · ОВР",status:"review"}
-    ],
-    publicAchievements:false
-  });
+  // Only independent training is stored locally. Account work lives on the server.
+  const initialState = () => ({classes:[],students:[],requests:[],tests:[],assignments:[],ownQuestions:[],submissions:[],publicAchievements:false,studentProgress:{},studentActivity:[],studentPracticeSessions:[],demoAttempts:{}});
   function readState(){
+    const fresh=initialState();
     try{
       const saved=JSON.parse(localStorage.getItem(storageKey));
-      if(saved&&Array.isArray(saved.tests)&&Array.isArray(saved.classes)&&Array.isArray(saved.students)&&Array.isArray(saved.assignments)&&Array.isArray(saved.submissions)) return saved;
+      if(saved&&typeof saved==='object'){
+        fresh.studentProgress=saved.studentProgress||{};
+        fresh.studentActivity=Array.isArray(saved.studentActivity)?saved.studentActivity:[];
+        fresh.studentPracticeSessions=(saved.studentPracticeSessions||[]).filter(x=>x.isStudentGenerated);
+        fresh.demoAttempts=Object.fromEntries(fresh.studentPracticeSessions.filter(x=>saved.demoAttempts?.[x.id]).map(x=>[x.id,saved.demoAttempts[x.id]]));
+      }
     }catch(_){}
-    return initialState();
+    return fresh;
   }
   const routeParams=new URLSearchParams(window.location.search);
   const requestedView=routeParams.get('view');
-  const studentEntryRoutes=new Set(['student_home','student_theory','student_stats','student_mistakes','student_assignments','student_numbers','student_repeat','student_new']);
-  let state=readState(), currentView=routeParams.get('mode')==='teacher'?'overview':
-    (studentEntryRoutes.has(requestedView)?requestedView:'student_home'), studentFilter="all", selectedResults="all", modalOpen=false;
+  if(routeParams.get('mode')==='teacher'){location.replace('/account/?role=teacher#home');return;}
+  if(requestedView==='student_assignments'){location.replace('/account/works.html');return;}
+  const studentEntryRoutes=new Set(['student_home','student_theory','student_stats','student_mistakes']);
+  let state=readState(),currentView=studentEntryRoutes.has(requestedView)?requestedView:'student_home',studentFilter="all",selectedResults="all",modalOpen=false;
   const pilotCandidates=Array.isArray(window.OGE_PILOT_CANDIDATES)?window.OGE_PILOT_CANDIDATES:[];
   const pilotByCode=new Map(pilotCandidates.map(q=>[q.code,q]));
   // Approvals are demo-only and are invalidated when the imported source revision changes.
@@ -102,10 +73,7 @@
   let activeChemField=null, chemInputMode="normal", chemTab="index";
   let pendingTestDraft=null, editorReturnToTest=false;
   let builderQuestionOrder=[], builderPreviewOpen=false;
-  const guidedDemoAssignments=[
-    {id:"demo-rio-practice",title:"Ионные уравнения · тренировка",mode:"practice",questionOrder:["bank:47E570"],due:"Без срока",targetType:"student",targetId:"s1",isGuidedDemo:true},
-    {id:"demo-electro-control",title:"Электролиты · контрольная",mode:"control",questionOrder:["bank:Q00419","bank:Q00418"],due:"Без срока",targetType:"student",targetId:"s1",isGuidedDemo:true}
-  ];
+  const guidedDemoAssignments=[];
   let studentDemo={assignmentId:null,index:0,showTheory:false};
   const $=(selector,root=document)=>root.querySelector(selector);
   const esc=(v)=>String(v??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -341,13 +309,7 @@
   }
   const studentCabinet=window.OGE_STUDENT_CABINET;
   const studentViews=new Set(["student","student_home","student_assignments","student_stats","student_mistakes","student_theory"]);
-  function studentAssignedWorks(){
-    const candidates=[...guidedDemoAssignments,...state.assignments.filter(a=>a.targetType==="student"&&a.targetId==="s1"||a.targetType==="class"&&a.targetId==="cl-a")];
-    return candidates.filter(a=>assignmentQuestions(a).length).map(a=>({
-      id:a.id,title:a.title||testName(a.testId),mode:a.mode,count:assignmentQuestions(a).length,
-      completed:Boolean(demoAttempt(a.id)?.completed)
-    }));
-  }
+  function studentAssignedWorks(){return [];}
   function studentPageData(){return {
     approvedBank,progress:state.studentProgress||{},activity:state.studentActivity||[],
     assignments:studentAssignedWorks(),totalApproved:approvedBank.length,now:Date.now()
@@ -388,7 +350,7 @@
   }
   function startStudentDemo(id,restart=false){
     const assignment=assignmentForDemo(id);
-    if(!assignment||!assignmentQuestions(assignment).length){
+    if(!assignment?.isStudentGenerated||!assignmentQuestions(assignment).length){
       toast("У этого теста пока нет доступных вопросов","Соберите новый тест из утверждённого каталога и назначьте его");
       return;
     }
@@ -400,7 +362,7 @@
   }
   function studentBackButton(){return button("go-student-stats","К моей статистике","btn-subtle");}
   function studentIntro(showReturn=true){
-    return '<div class="student-intro"><div class="student-intro-brand">'+icon("sparkle")+' Тренажёр ОГЭ · Химия</div>'+(showReturn?button("go-student-home","В кабинет ученика","btn-subtle"):'')+'</div>';
+    return '<div class="student-intro"><div class="student-intro-brand">'+icon("sparkle")+' Тренажёр ОГЭ · Химия</div>'+(showReturn?button("go-student-home","К тренировкам","btn-subtle"):'')+'</div>';
   }
   function questionChoices(q){
     if(q.answerMode==="ordered"||q.answerMode==="manual")return null;
@@ -477,12 +439,11 @@
     return studentIntro(false)+'<section class="student-finish"><div class="student-finish-symbol">'+(published?'✓':'✉')+'</div><span class="student-step-tag">'+assignedMode(assignment.mode)+'</span><h1>'+status+'</h1>'+
       '<p>'+(published?'Каждый маленький шаг ведёт тебя к большой цели. Посмотри, что уже получается, а что стоит повторить.':'Ответы сохранены. Пока преподаватель не опубликует результат, правильные ответы, баллы и разбор недоступны.')+'</p>'+
       (published?'<div class="student-finish-score"><strong>'+correct+' из '+checked+'</strong><span>автоматически проверенных заданий'+(checked<questions.length?' · остальные требуют учителя':'')+'</span></div>':'<div class="student-waiting">Ожидаем публикации преподавателя</div>')+
-      '<div class="student-final-actions">'+studentBackButton()+button("go-student-home","На главную","btn-subtle")+(published?button("restart-student-demo","Пройти ещё раз","btn-primary"):'')+'</div></section>'+details+
-      '<p class="student-demo-disclaimer">Это демонстрация интерфейса. Она не создаёт настоящую работу ученика и не изменяет его оценки.</p>';
+      '<div class="student-final-actions">'+button("go-student-home","К тренировкам","btn-primary")+'</div></section>'+details;
   }
   function renderStudentMode(){
     const assignment=assignmentForDemo(studentDemo.assignmentId);
-    if(!assignment)return studentIntro()+'<div class="student-finish"><h1>Выберите назначенную работу</h1><p>Откройте её из кабинета преподавателя.</p></div>';
+    if(!assignment)return studentIntro()+'<div class="student-finish"><h1>Начни тренировку</h1><p>Выбери задания в тренажёре.</p></div>';
     if(studentDemo.showTheory)return renderRioTheory();
     const questions=assignmentQuestions(assignment);
     const attempt=demoAttempt(assignment.id);
@@ -505,8 +466,7 @@
       button("student-submit-answer",assignment.mode==="control"?(index===questions.length-1?'Отправить работу':'Сохранить и продолжить'):'Проверить ответ','btn-primary',submitDisabled))+'</div>'+
       (assignment.mode==="control"?'<p class="student-control-note">В контрольной правильные ответы и объяснения откроются только после публикации преподавателем. Рекламы здесь нет.</p>':
       '<p class="student-control-note">В тренировке разбор появляется сразу после ответа. Рекламы здесь нет.</p>')+'</section>'+
-      '<aside class="student-work-side"><div class="student-side-card"><span>Твой маршрут</span><strong>'+questions.length+' '+countNoun(questions.length,'задание','задания','заданий')+'</strong><p>Решай в своём темпе. Важнее понять, чем угадать.</p></div><div class="student-side-card student-private"><span>Личные результаты</span><p>Одноклассники не увидят твои ответы или оценки. Делиться достижениями можно только по отдельному согласию.</p></div></aside></div>'+
-      '<p class="student-demo-disclaimer">Демонстрационный экран внутри кабинета учителя. Настоящие результаты учеников здесь не используются.</p>';
+      '<aside class="student-work-side"><div class="student-side-card"><span>Твой маршрут</span><strong>'+questions.length+' '+countNoun(questions.length,'задание','задания','заданий')+'</strong><p>Решай в своём темпе. Важнее понять, чем угадать.</p></div><div class="student-side-card student-private"><span>Личные результаты</span><p>Одноклассники не увидят твои ответы или оценки. Делиться достижениями можно только по отдельному согласию.</p></div></aside></div>';
   }
   function lessonInline(text){return esc(text).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');}
   function approvedLessonMarkup(raw){
@@ -556,9 +516,11 @@
     $("#breadcrumb-title").textContent=titles[currentView]||"Обзор";
     $("#nav").innerHTML=navItems.map(n=>'<button type="button" class="nav-link '+(currentView===n.id?"active":"")+'" data-view="'+n.id+'" aria-current="'+(currentView===n.id?"page":"false")+'">'+icon(n.icon)+'<span>'+n.name+'</span>'+(n.id==="students"&&state.requests.length?'<span class="nav-count">'+state.requests.length+'</span>':"")+'</button>').join("");
     const renderers={overview:renderOverview,classes:renderClasses,students:renderStudents,tests:renderTests,bank_review:renderBankReview,assignments:renderAssignments,results:renderResults,contributions:renderContributions,student:renderStudentMode,student_home:renderStudentCabinet,student_assignments:renderStudentCabinet,student_stats:renderStudentCabinet,student_mistakes:renderStudentCabinet,student_theory:renderStudentCabinet};
-    main.innerHTML=(renderers[currentView]||renderOverview)();
+    main.innerHTML=(renderers[currentView]||renderStudentCabinet)();
   }
   function navigate(view){
+    if(view==="student_assignments"){location.assign('/account/works.html');return;}
+    if(!studentViews.has(view)){location.assign('/account/?role=teacher#home');return;}
     currentView=view;document.body.classList.remove("sidebar-open");render();window.scrollTo({top:0,behavior:"smooth"});
     if(view==="bank_review"&&!reviewCatalog&&!reviewLoading&&!window.EASY_CHEM_PUBLIC_BUNDLE){
       reviewLoading=true;
@@ -913,7 +875,7 @@
     if(action==="student-start-repeat"){openStudentPractice("repeat");return}
     if(action==="student-start-mistakes"){openStudentPractice("mistakes");return}
     if(action==="student-repeat-one"){openStudentPractice("mistakes",id);return}
-    if(action==="student-open-assignment"){startStudentDemo(id);return}
+    if(action==="student-open-assignment"){location.assign("/account/works.html");return}
     if(action==="review-show-more"){reviewShown+=30;updateReviewList();return}
     if(action==="close-modal"){closeModal();return}
     if(action==="show-help"){showHelp();return}
@@ -957,10 +919,10 @@
       return;
     }
     if(action==="open-student-demo"){startStudentDemo(id);return}
-    if(action==="leave-student-demo"){studentDemo.showTheory=false;navigate("assignments");return}
+    if(action==="leave-student-demo"){studentDemo.showTheory=false;navigate("student_home");return}
     if(action==="open-rio-theory"){studentDemo.showTheory=true;render();window.scrollTo(0,0);return}
     if(action==="close-rio-theory"){studentDemo.showTheory=false;render();window.scrollTo(0,0);return}
-    if(action==="reinforce-rio"){startStudentDemo("demo-rio-practice",true);return}
+    if(action==="reinforce-rio"){openStudentPractice("daily","47E570");return}
     if(action==="restart-student-demo"){startStudentDemo(studentDemo.assignmentId,true);return}
     if(action==="student-toggle-option"){
       const a=assignmentForDemo(studentDemo.assignmentId),q=assignmentQuestions(a)[studentDemo.index];

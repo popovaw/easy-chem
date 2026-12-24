@@ -1,11 +1,10 @@
-/* Student dashboard and spaced-review logic. No server or real pupil records. */
+/* Independent practice and spaced review. Assigned work is in the account. */
 window.OGE_STUDENT_CABINET = (() => {
   "use strict";
   const DAY = 86400000;
   const INTERVALS = [1, 3, 7, 14, 30];
   const pages = [
-    {id:"student_home",label:"Главная"},
-    {id:"student_assignments",label:"Задания учителя"},
+    {id:"student_home",label:"Тренировка"},
     {id:"student_stats",label:"Мой прогресс"},
     {id:"student_mistakes",label:"Работа над ошибками"},
     {id:"student_theory",label:"Теория"}
@@ -79,9 +78,8 @@ window.OGE_STUDENT_CABINET = (() => {
   }
 
   function shell(view,title,subtitle,body,extra="") {
-    return '<div class="cabinet-shell"><div class="cabinet-head"><div class="cabinet-logo"><span class="cabinet-logo-mark">✦</span><span>easy-chem <small>Тренажёр ОГЭ</small></span></div>'+button("leave-student-home","К кабинету учителя","cabinet-back")+'</div>'+tabbar(view)+
-      '<div class="cabinet-heading"><div><span class="cabinet-eyebrow">ТВОЁ ЛИЧНОЕ ПРОСТРАНСТВО</span><h1>'+title+'</h1><p>'+subtitle+'</p></div>'+extra+'</div>'+body+
-      '<p class="cabinet-disclaimer">Это демонстрационный кабинет. Пока прогресс сохраняется только в этом браузере; реальные данные учеников не передаются.</p></div>';
+    return '<div class="cabinet-shell">'+tabbar(view)+'<div class="cabinet-heading"><div><h1>'+title+'</h1><p>'+subtitle+'</p></div>'+extra+'</div>'+body+'</div>';
+
   }
 
   function barChart(week) {
@@ -98,13 +96,12 @@ window.OGE_STUDENT_CABINET = (() => {
     const showDue=s.due>0;
     const hero='<section class="cabinet-hero"><div class="cabinet-hero-copy"><span>Твой сегодняшний шаг</span><h2>'+(goal>=5?'Отличная работа!':'Продолжим разбираться в химии?')+'</h2><p>Каждый маленький шаг ведёт тебя к большой цели.</p><div class="cabinet-hero-actions">'+button("student-start-daily",goal>=5?'Потренироваться ещё':'Начать тренировку')+(showDue?button("student-start-repeat","Повторить сегодня","cabinet-button outline"):'')+'</div></div><div class="cabinet-goal"><span>Цель на день</span><strong>'+goal+' <small>/ 5</small></strong><div class="cabinet-goal-track"><i style="width:'+(goal/5*100)+'%"></i></div><small>Каждое задание — шаг вперёд</small></div></section>';
     const tiles='<div class="cabinet-action-grid">'+[
-      ["student-go-assignments","Задания учителя",data.assignments.length+' '+countNoun(data.assignments.length,'работа','работы','работ'),"Сначала то, что назначил преподаватель","📚"],
       ["student-go-stats","Мой прогресс",s.learned+' из '+data.totalApproved+' вопросов','Посмотри, что уже получается',"📈"],
       ["student-go-mistakes","Мои ошибки",s.mistakes+' к повторению','Неудачные попытки помогают учиться',"💡"],
       ["student-go-theory","Учить с объяснениями","История о воде и веществах","Просто и последовательно", "🧪"]
     ].map(item=>'<button type="button" class="cabinet-action" data-action="'+item[0]+'"><span class="cabinet-action-icon">'+item[4]+'</span><strong>'+item[1]+'</strong><b>'+esc(item[2])+'</b><small>'+item[3]+'</small></button>').join('')+'</div>';
     const foot='<div class="cabinet-two-cols"><section class="cabinet-panel"><div class="cabinet-panel-title"><h2>Твоя неделя</h2><span>'+s.attempts+' всего ответов</span></div>'+barChart(s.week)+'</section><section class="cabinet-panel cabinet-next"><div class="cabinet-panel-title"><h2>Что повторить?</h2></div><p>'+(s.due?'Сегодня пора вернуться к '+s.due+' '+countNoun(s.due,'заданию','заданиям','заданиям')+'.':'Пока повторений на сегодня нет. Они появятся после тренировок.')+'</p>'+button(s.due?'student-start-repeat':'student-go-theory',s.due?'Начать повторение':'Почитать теорию','cabinet-button outline')+'</section></div>';
-    return shell("student_home","Привет! У тебя всё получится 💜","Здесь можно учиться в своём темпе. Сравнивай себя только с собой вчерашним.",hero+tiles+foot);
+    return shell("student_home","Подготовка к ОГЭ","",hero+foot);
   }
 
   function renderAssignments(data) {

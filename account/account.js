@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const client = cloud?.client;
   const params = new URLSearchParams(location.search);
-  let tab = 'signup', profile = null, loadedUser = null, busy = false;
+  let tab = 'signin', profile = null, loadedUser = null, busy = false, homeEpoch = 0, linkEpoch = 0;
   const exam = params.get('exam') === 'ege' ? 'ege' : 'oge';
   const role = params.get('role') === 'teacher' ? 'teacher' : 'student';
   const inviteCode = String(params.get('invite') || '').trim().toUpperCase();
@@ -21,12 +21,39 @@
     el.classList.toggle('error', error);
   }
   window.addEventListener('easychem-sync-error',event=>{if(cloud?.user&&!cloud.passwordRecovery)message(String(event.detail||'Облачная синхронизация не завершена. Локальный прогресс сохранён.'),true);});
-  function renderTeacherPage(){const teacher=profile?.role==='teacher';const settings=teacher&&location.hash==='#profile-settings',students=teacher&&location.hash==='#link-section';$('teacher-home').hidden=!teacher||settings||students;$('link-section').hidden=teacher&&!students;$('profile-settings').hidden=teacher&&!settings;$('profile-settings').open=!teacher||settings;}
+  function accountPage(role, hash) {
+    if(hash==='#profile-settings')return 'settings-page';
+    if(hash==='#link-section')return 'links-page';
+    if(role==='student'&&hash==='#study')return 'study-page';
+    return role==='teacher'?'teacher-home':'student-home';
+  }
+  function currentOwner(uid,role){return !!uid&&cloud.user?.id===uid&&profile?.role===role&&loadedUser===uid&&!cloud.passwordRecovery;}
+  function renderAccountPage(){
+    const role=profile?.role;
+    const page=role?accountPage(role,location.hash):null;
+    for(const id of ['teacher-home','student-home','study-page','settings-page','links-page'])$(id).hidden=id!==page;
+    $('portal-home-link').href=role?'#home':'/?choose=1';
+    $('portal-profile-link').hidden=!role||page==='settings-page';
+    $('personal-tools').hidden=role!=='student';
+    $('cloud-tools').hidden=role!=='student';
+    $('profile-settings').open=true;
+    return page;
+  }
+  async function activatePage(){
+    const page=renderAccountPage();
+    if(!page||!cloud.user)return;
+    if(page==='links-page')await renderLinks();
+    else if(page==='student-home')await renderStudentHome();
+    else if(page==='teacher-home')await renderTeacherHome();
+  }
   function show(id) {
     ['not-configured','auth-view','profile-view','recovery-view'].forEach(key => $(key).hidden = key !== id);
-    const teacher=id==='profile-view'&&profile?.role==='teacher';document.body.classList.toggle('teacher-account',teacher);$('teacher-nav').hidden=!teacher;renderTeacherPage();
+    const signedIn=id==='profile-view'&&profile;document.body.classList.toggle('teacher-account',!!signedIn&&profile.role==='teacher');
+    if(!signedIn){$('portal-home-link').href='/?choose=1';$('portal-profile-link').hidden=true;}
+    else renderAccountPage();
   }
-  window.addEventListener('hashchange',()=>{if(profile?.role==='teacher'){renderTeacherPage();}});
+  window.addEventListener('hashchange',()=>{if(profile&&cloud.user)activatePage().catch(e=>message(e.message,true));});
+  window.addEventListener('pageshow',event=>{if(event.persisted&&profile&&cloud.user)activatePage().catch(e=>message(e.message,true));});
   function setTab(next) {
     tab = next;
     document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('active',el.dataset.tab === next));
@@ -99,40 +126,45 @@
   });
 
   async function loadUser() {
-    const user = cloud.user;
-    if (cloud.passwordRecovery && user) {show('recovery-view');return;}
-    if (!user) { loadedUser = null; profile = null; show('auth-view');return; }
-    if (loadedUser === user.id && profile) { show('profile-view');return; }
-    loadedUser = user.id;
-    profile = await cloud.getProfile();
-    if (!profile) {
-      const metadata = user.user_metadata || {};
-      await cloud.updateProfile({full_name:metadata.full_name||'Ученик',
-        role:metadata.role||role, target_exam:metadata.target_exam||exam});
-      profile = await cloud.getProfile();
+    const user=cloud.user;
+    if(cloud.passwordRecovery&&user){show('recovery-view');return;}
+    if(!user){loadedUser=null;profile=null;homeEpoch++;linkEpoch++;$('link-section').replaceChildren();show('auth-view');return;}
+    if(loadedUser===user.id&&profile){show('profile-view');await activatePage();return;}
+    const owner=user.id;
+    loadedUser=owner;
+    profile=null;homeEpoch++;linkEpoch++;$('link-section').replaceChildren();$('student-work-preview').replaceChildren();$('student-completion').replaceChildren();$('student-completion').hidden=true;
+    let loaded=await cloud.getProfile();
+    if(cloud.user?.id!==owner||loadedUser!==owner)return;
+    if(!loaded){
+      const metadata=user.user_metadata||{};
+      await cloud.updateProfile({full_name:metadata.full_name||'Ученик',role:metadata.role||role,target_exam:metadata.target_exam||exam});
+      if(cloud.user?.id!==owner||loadedUser!==owner)return;
+      loaded=await cloud.getProfile();
     }
-    $('greeting').textContent = 'Привет, ' + (profile.full_name || 'друг') + '!';
-    $('account-email').textContent = user.email || '';
-    $('profile-name').value = profile.full_name || '';
-    $('profile-exam').value = profile.target_exam || 'oge';
-    $('profile-role').value = profile.role || 'student';$('profile-exam-label').hidden=profile.role==='teacher';
-    $('student-works-link').hidden=profile.role==='teacher';
-    $('teacher-builder-link').hidden=true;
-    $('profile-settings').open=profile.role!=='teacher';
-    try { localStorage.setItem('easy-chem-entry-preference-v1',JSON.stringify({role:profile.role,exam:profile.target_exam})); } catch (_) {}
-    $('continue-link').href = profile.role === 'teacher' ? '/teacher/' :
-      profile.target_exam === 'ege' ? '/ege/' : '/oge/?mode=student';
-    show('profile-view');
-    if(profile.role==='teacher'){renderTeacherPage();}
-    await renderLinks();
+    if(cloud.user?.id!==owner||loadedUser!==owner)return;
+    if(!loaded)throw Error('Не удалось загрузить профиль. Попробуйте войти ещё раз.');
+    profile=loaded;
+    $('student-greeting').textContent='Привет, '+(profile.full_name||'друг')+'!';
+    $('teacher-greeting').textContent=profile.full_name||'';
+    $('account-email').textContent=user.email||'';
+    $('profile-name').value=profile.full_name||'';
+    $('profile-exam').value=profile.target_exam||'oge';
+    $('profile-role').value=profile.role||'student';
+    $('profile-exam-label').hidden=profile.role==='teacher';
+    $('student-progress-link').href='/account/practice.html?exam='+(profile.target_exam==='ege'?'ege':'oge');
+    $('study-oge').classList.toggle('ec-primary',profile.target_exam!=='ege');
+    $('study-ege').classList.toggle('ec-primary',profile.target_exam==='ege');
+    $('continue-link').href=profile.target_exam==='ege'?'/ege/?mode=student':'/oge/?mode=student';
+    try{localStorage.setItem('easy-chem-entry-preference-v1',JSON.stringify({role:profile.role,exam:profile.target_exam}));}catch(_){}
+    if(profile.role==='student'&&validInvite&&location.hash!=='#link-section')history.replaceState(null,'','#link-section');
+    show('profile-view');await activatePage();
   }
 
-  $('profile-role').addEventListener('change',()=>{$('profile-exam-label').hidden=$('profile-role').value==='teacher';});
   $('profile-form').addEventListener('submit', event => {
     event.preventDefault();
     run(event.submitter,async () => {
-      await cloud.updateProfile({full_name:$('profile-name').value,role:$('profile-role').value,
-        target_exam:$('profile-role').value==='teacher'?(profile.target_exam||'oge'):$('profile-exam').value});
+      await cloud.updateProfile({full_name:$('profile-name').value,role:profile.role,
+        target_exam:profile.role==='teacher'?(profile.target_exam||'oge'):$('profile-exam').value});
       profile = null;loadedUser = null;
       await loadUser();
       message('Профиль сохранён.');
@@ -153,8 +185,8 @@
   $('signout-button').addEventListener('click',event => run(event.currentTarget,async () => {
     if(cloud.pendingSync?.().length&&!confirm('Есть ещё не отправленные в облако результаты. Они останутся на этом устройстве и будут повторно отправлены после входа в тот же аккаунт. Выйти?'))return;
     await cloud.signOut();
-    profile=null;loadedUser=null;
-    show('auth-view');
+    profile=null;loadedUser=null;homeEpoch++;linkEpoch++;$('link-section').replaceChildren();$('student-work-preview').replaceChildren();$('student-completion').replaceChildren();
+    setTab('signin');show('auth-view');
     message('Вы вышли из аккаунта. Личный прогресс отделён от гостевого режима.');
   }));
 
@@ -164,6 +196,65 @@
     if (className) node.className=className;
     return node;
   };
+  function dashboardWork(row,done){
+    const link=element('a',undefined,'ec-list-link');
+    link.href='/account/works.html?work='+encodeURIComponent(row.id);
+    const label=element('div');
+    label.append(element('strong',row.title),element('p',examName(row.exam_type)+(done?' · выполнено':''),'ec-quiet'));
+    link.append(label,element('span',done?'Результат →':'Начать →'));
+    return link;
+  }
+  async function renderStudentHome(){
+    const owner=cloud.user?.id,epoch=++homeEpoch,area=$('student-work-preview'),completion=$('student-completion');
+    const active=()=>currentOwner(owner,'student')&&epoch===homeEpoch&&accountPage('student',location.hash)==='student-home';
+    if(!active())return;
+    area.replaceChildren(element('p','Загружаем задания…','ec-note'));completion.hidden=true;completion.replaceChildren();
+    const [a,b,c]=await Promise.all([
+      client.from('ec_assigned_works').select('id,title,exam_type,created_at').eq('student_id',owner).order('created_at',{ascending:false}).limit(200),
+      client.from('ec_work_submissions').select('work_id,submitted_at').eq('student_id',owner).order('submitted_at',{ascending:false}).limit(200),
+      client.from('ec_teacher_links').select('teacher_id,status').eq('student_id',owner)
+    ]);
+    if(!active())return;
+    for(const r of [a,b,c])if(r.error)throw r.error;
+    const all=a.data||[],submissions=b.data||[],done=new Set(submissions.map(x=>x.work_id)),pending=all.filter(w=>!done.has(w.id));
+    area.replaceChildren();
+    if(pending.length){for(const w of pending.slice(0,3))area.append(dashboardWork(w,false));if(pending.length>3)area.append(element('p','Ещё работ: '+(pending.length-3),'ec-note'));}
+    else area.append(element('p','Новых заданий нет.','ec-note'));
+    if(!(c.data||[]).some(x=>x.status==='accepted')){
+      const invite=element('a','Подключить преподавателя','ec-link');invite.href='#link-section';area.append(invite);
+    }
+    const completedParam=new URLSearchParams(location.search).get('completed');
+    const last=(completedParam&&all.find(w=>w.id===completedParam&&done.has(w.id)))||submissions.map(x=>all.find(w=>w.id===x.work_id)).find(Boolean);
+    if(last){
+      const result=await client.rpc('ec_student_work_result',{p_work:last.id});
+      if(!active())return;
+      const data=result.error?null:result.data;
+      const label=completedParam===last.id?'Работа отправлена':'Последняя выполненная работа';
+      completion.append(element('strong',label),element('p',last.title+' · '+examName(last.exam_type)));
+      if(data&&['published','provisional'].includes(data.state)){
+        const items=(data.items||[]).filter(i=>i.status!=='excluded');
+        const scored=items.filter(i=>Number.isInteger(i.earned_points)&&Number.isInteger(i.max_points)&&i.max_points>0);
+        const total=scored.reduce((n,i)=>n+i.max_points,0),earned=scored.reduce((n,i)=>n+i.earned_points,0);
+        if(total)completion.append(element('p',(data.state==='provisional'||scored.length<items.length?'Проверенная часть: ':'Баллы: ')+earned+' из '+total));
+        else if(data.state==='provisional')completion.append(element('p','Ожидает проверки преподавателем.'));
+      }else if(data?.state==='waiting')completion.append(element('p','Ожидает проверки преподавателем.'));
+      const more=element('a','Посмотреть результат','ec-link');more.href='/account/works.html?work='+encodeURIComponent(last.id);completion.append(more);completion.hidden=false;
+    }
+  }
+  async function renderTeacherHome(){
+    const owner=cloud.user?.id,epoch=++homeEpoch;
+    const active=()=>currentOwner(owner,'teacher')&&epoch===homeEpoch&&accountPage('teacher',location.hash)==='teacher-home';
+    if(!active())return;
+    $('teacher-queue-summary').textContent='Письменные решения';
+    $('teacher-student-summary').textContent='→';
+    const [r,l]=await Promise.all([
+      client.from('ec_teacher_results').select('submission_id').eq('teacher_id',owner).eq('written_file',true).eq('status','pending').limit(1000),
+      client.from('ec_teacher_links').select('student_id,status').eq('teacher_id',owner).limit(1000)
+    ]);
+    if(!active())return;
+    if(!r.error){const count=new Set((r.data||[]).map(x=>x.submission_id)).size;$('teacher-queue-summary').textContent=count?'Работ на проверку: '+count:'Письменные решения и публикация';}
+    if(!l.error){const count=new Set((l.data||[]).filter(x=>x.status==='accepted').map(x=>x.student_id)).size;const pending=new Set((l.data||[]).filter(x=>x.status==='pending').map(x=>x.student_id)).size;$('teacher-student-summary').textContent=(pending?'Новые заявки: '+pending:'Ученики: '+count)+' →';}
+  }
   function actionButton(title, handler) {
     const btn=element('button',title,'button muted');
     btn.type='button';btn.addEventListener('click',()=>run(btn,handler));return btn;
@@ -173,11 +264,11 @@
     details.append(element('summary',title));
     return details;
   }
-  async function renderTeacherInvites(section) {
+  async function renderTeacherInvites(section,activeCheck=()=>true) {
     const uid=cloud.user.id;
     const invites=await client.from('ec_teacher_invites').select('code,exam_type,expires_at')
       .eq('teacher_id',uid).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
-    if(invites.error)throw invites.error;
+    if(!activeCheck())return;if(invites.error)throw invites.error;
     const active=(invites.data||[]).filter(row=>new Date(row.expires_at)>new Date());
     const current=active.find(row=>row.exam_type==='any');
     const card=element('div',undefined,'invite-card');
@@ -211,7 +302,7 @@
     }
     card.append(element('h4','Приглашение ученика'));
     if(current){
-      card.append(element('p','Одна ссылка для ОГЭ и ЕГЭ.','small'));
+
       const row=element('div',undefined,'invite-main');
       row.append(copyCode(current),copyLink(current,true));card.append(row);
     }else{
@@ -223,7 +314,7 @@
         if(error)throw error;await renderLinks();message('Приглашение создано.');
       });
       create.className='button primary';
-      card.append(element('p','Одно приглашение для всех учеников ОГЭ и ЕГЭ.','small'),create);
+      card.append(create);
     }
     if(active.length){
       const management=invitationDetails('Управление приглашениями');
@@ -241,23 +332,21 @@
     card.append(status);section.append(card);
   }
   async function renderLinks() {
-    const section = $('link-section');
-    section.replaceChildren();
-    const teacher=profile.role==='teacher';
+    const section=$('link-section'),uid=cloud.user?.id,activeRole=profile?.role,epoch=++linkEpoch;
+    const active=()=>currentOwner(uid,activeRole)&&epoch===linkEpoch;
+    if(!active())return;section.replaceChildren();
+    const teacher=activeRole==='teacher';
     if(teacher){
       const header=element('div',undefined,'students-heading');
-      const refresh=actionButton('↻',async()=>{await renderLinks();message('Список обновлён.');});
-      refresh.className='compact-refresh';refresh.title='Обновить список';refresh.setAttribute('aria-label','Обновить список');
-      header.append(element('h3','Мои ученики'),refresh);section.append(header);
-      await renderTeacherInvites(section);
+      header.append(element('h3','Ученики и классы'));section.append(header);
+      await renderTeacherInvites(section,active);if(!active())return;
     } else {
-      section.append(element('h3','Мои преподаватели и репетиторы'));
-      section.append(element('p','Введите код своего учителя или репетитора. Преподаватель подтвердит заявку. Самостоятельные тренировки остаются личными.','small'));
-      section.append(actionButton('Обновить список',async()=>{await renderLinks();message('Список обновлён.');}));
+      section.append(element('h3','Мои преподаватели'));
+      const inviteDetails=invitationDetails('Подключить преподавателя');inviteDetails.open=!!validInvite;
       const row=element('div',undefined,'link-row');
       const input=element('input');input.placeholder='EC-XXXXXXXXXX';input.maxLength=13;input.setAttribute('aria-label','Код приглашения');input.value=validInvite || (/^EC-[A-Z0-9]{10}$/.test(cloud.user?.user_metadata?.invite_code||'') ? cloud.user.user_metadata.invite_code : '');input.autocomplete='off';input.autocapitalize='characters';
       const examLabel=element('label','Направление подготовки');const chosenExam=examSelect(profile.target_exam);examLabel.append(chosenExam);
-      row.append(input,examLabel,actionButton('Отправить заявку',async () => {
+      row.append(input,examLabel,actionButton('Подключить',async () => {
         const code=input.value.trim().toUpperCase();
         if(!/^EC-[A-Z0-9]{10}$/.test(code))throw new Error('Проверьте код: EC- и 10 букв или цифр.');
         if(!confirm('Отправить преподавателю заявку с вашим именем? Самостоятельная подготовка останется личной.'))return;
@@ -269,10 +358,10 @@
         message('Преподаватель: '+data+'. Статус заявки указан ниже.');
         await renderLinks();
       }));
-      section.append(row);
+      inviteDetails.append(row);section.append(inviteDetails);
     }
-    const links=await client.from('ec_teacher_links').select('teacher_id,student_id,exam_type,teacher_name,student_name,status').eq(profile.role==='teacher'?'teacher_id':'student_id',cloud.user.id).order('requested_at',{ascending:false});
-    if(links.error)throw links.error;
+    const links=await client.from('ec_teacher_links').select('teacher_id,student_id,exam_type,teacher_name,student_name,status').eq(teacher?'teacher_id':'student_id',uid).order('requested_at',{ascending:false});
+    if(!active())return;if(links.error)throw links.error;
     const allLinks=links.data||[];
     const pending=allLinks.filter(link=>link.status==='pending'),accepted=allLinks.filter(link=>link.status==='accepted');
     if(!teacher&&!allLinks.length)section.append(element('p','Связанных кабинетов пока нет.','small'));
@@ -285,8 +374,8 @@
       if(!accepted.length)acceptedPanel.append(element('p','Пока нет подтверждённых учеников.','small'));
       section.append(acceptedPanel);
     }
-    const consent=await client.from('ec_practice_sharing').select('teacher_id,student_id,exam_type,scope').eq(profile.role==='teacher'?'teacher_id':'student_id',cloud.user.id);
-    if(consent.error)throw consent.error;
+    const consent=await client.from('ec_practice_sharing').select('teacher_id,student_id,exam_type,scope').eq(teacher?'teacher_id':'student_id',uid);
+    if(!active())return;if(consent.error)throw consent.error;
     for(const link of links.data||[]) {
       const row=element('div',undefined,'link-row');
       const name=profile.role==='teacher'?link.student_name:link.teacher_name;
@@ -316,7 +405,7 @@
           a.href='/account/practice.html?student='+encodeURIComponent(link.student_id)+'&exam='+link.exam_type;row.append(a);
         }else row.append(element('p','Самостоятельные тренировки остаются личными.','small'));
       }
-      if(profile.role==='teacher'&&link.status==='pending'){
+      if(teacher&&link.status==='pending'){
         row.append(actionButton('Подтвердить ученика',async()=>{
           const {data,error}=await client.from('ec_teacher_links')
             .update({status:'accepted',accepted_at:new Date().toISOString()})
@@ -336,9 +425,9 @@
         detail.append(summary,row);acceptedPanel.append(detail);
         summaries.set(link.student_id+':'+link.exam_type,summary);
       }else if(teacher)pendingPanel.append(row);
-      else section.append(row);
+      else {const detail=invitationDetails((name||'Преподаватель')+' · '+examName(link.exam_type)+(link.status==='pending'?' · заявка':''),'student-profile');detail.append(row);section.append(detail);}
     }
-    await renderClasses(section,allLinks,summaries);
+    await renderClasses(section,allLinks,summaries,active);
   }
   function examSelect(value) {
     const select=element('select');
@@ -349,7 +438,7 @@
     select.value=value==='ege'?'ege':'oge';return select;
   }
   const examName=value=>value==='ege'?'ЕГЭ':'ОГЭ';
-  async function renderClasses(section,links,summaries) {
+  async function renderClasses(section,links,summaries,active=()=>true) {
     const uid=cloud.user.id;
     const teacher=profile.role==='teacher';
     const classQuery=client.from('ec_classes').select('id,teacher_id,exam_type,name').order('name');
@@ -358,8 +447,8 @@
       teacher?classQuery.eq('teacher_id',uid):classQuery,
       teacher?memberQuery.eq('teacher_id',uid):memberQuery.eq('student_id',uid)
     ]);
-    if(classes.error)throw classes.error;if(members.error)throw members.error;
-    const groups=classes.data||[], entries=members.data||[];
+    if(!active())return;if(classes.error)throw classes.error;if(members.error)throw members.error;
+    const entries=members.data||[],groups=(classes.data||[]).filter(g=>teacher?g.teacher_id===uid:entries.some(m=>m.class_id===g.id&&m.student_id===uid));
     const confirmed=links.filter(l=>l.status==='accepted');
     const panel=element('div',undefined,'section');
     panel.append(element('h3',teacher?'Мои классы':'Мои учебные группы'));
@@ -434,14 +523,14 @@
   }
   if (!cloud?.configured) show('not-configured');
   else {
-    show('auth-view');setTab('signup');
+    show('auth-view');setTab(validInvite?'signup':'signin');
     let loadTimer;
     cloud.onChange(()=>{
       clearTimeout(loadTimer);
       loadTimer=setTimeout(()=>{
         const user=cloud.user;
         if(cloud.passwordRecovery && user){show('recovery-view');return;}
-        if(!user && loadedUser){loadedUser=null;profile=null;show('auth-view');}
+        if(!user && loadedUser){loadedUser=null;profile=null;homeEpoch++;linkEpoch++;$('link-section').replaceChildren();$('student-work-preview').replaceChildren();$('student-completion').replaceChildren();show('auth-view');}
         if(user && !busy && loadedUser!==user.id)loadUser().catch(e=>{loadedUser=null;message(e.message,true);});
       },0);
     });

@@ -70,7 +70,7 @@ test('written assignments do not show guest link',async()=>{
  assert(texts(p).some(x=>x.includes('только зарегистрированным ученикам')));
 });
 test('saved step includes exam and count, hides emptied selection, and new selection reopens editor',()=>{
- assert.match(source,/data\.title\+' · '\+examName\(data\.exam_type\)\+' · заданий: '\+\(data\.questions\|\|\[\]\)\.length/);
+ assert.match(source,/mk\('h2',data\.title\),mk\('p',examName\(data\.exam_type\)\+' · заданий: '\+\(data\.questions\|\|\[\]\)\.length/);
  assert.match(source,/delivery\.hidden=false;selectedSection\(\)\.hidden=true/);
  assert.match(source,/function renderSelected\(\)\{\s+selectedSection\(\)\.hidden=false/);
  const html=fs.readFileSync(path.join(__dirname,'../teacher/builder.html'),'utf8');

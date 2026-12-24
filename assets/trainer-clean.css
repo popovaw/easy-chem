@@ -1,0 +1,7 @@
+:root{--primary:#341c90;--purple:#341c90;--accent:#341c90;--brand:#341c90;--cabinet-purple:#341c90;--student-purple:#341c90;--eg-purple:#341c90}
+body{background:#faf9fc}
+body.student-mode .topbar,.student-demo-disclaimer,.eg-kicker:empty,.cabinet-heading p:empty,.eg-intro p:empty{display:none!important}
+.cabinet-hero,.eg-hero{background:#341c90!important;color:#fff}
+.cabinet-button.primary,.eg-button:not(.muted):not(.outline),.btn-primary{background:#341c90!important;border-color:#341c90!important;color:white}
+.cabinet-tabs .current,.nav-link.active{color:#341c90!important;background:#f1edf9!important}
+.student-intro-brand{display:none}

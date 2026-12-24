@@ -20,7 +20,7 @@
     33:"Органическая задача",34:"Сложная расчётная задача"
   };
   const navStudent = [
-    ["student_home","Главная","⌂"],["student_assignments","Задания учителя","▤"],
+    ["student_home","Тренировка","⌂"],
     ["student_lines","Решать по номерам","▦"],["student_repeat","Пора повторить","↻"],
     ["student_new","Пора изучить новое","✧"],["student_stats","Мой прогресс","▥"],
     ["student_cards","Карточки ChemFit","◇"]
@@ -43,23 +43,17 @@
   const heading = (tag,title,subtitle,actions="") => '<header class="eg-intro"><div class="eg-kicker">'+h(tag)+'</div><div class="eg-row"><div><h1>'+h(title)+'</h1><p>'+subtitle+'</p></div><div class="eg-actions">'+actions+'</div></div></header>';
   const empty = message => '<div class="eg-empty">'+h(message)+'</div>';
   const unique = type => type+"-"+Math.random().toString(36).slice(2,9);
-  const initial = () => ({
-    role:null,studentId:"s1",classes:[
-      {id:"c1",name:"11А · подготовка к ЕГЭ",code:"EGE-11A",studentIds:["s1","s2"]},
-      {id:"c2",name:"Группа репетитора",code:"EGE-REP",studentIds:[]}
-    ],
-    students:[
-      {id:"s1",name:"Алина (демо)",classId:"c1"},
-      {id:"s2",name:"Марк (демо)",classId:"c1"},
-      {id:"s3",name:"Ученик репетитора (демо)",classId:null}
-    ],
-    requests:[{id:"r1",name:"Новый ученик (демо)",classId:"c2"}],
-    tests:[],assignments:[],attempts:[],own:[],reports:[],progress:{},activity:[]
-  });
+  // No local teacher/student records; only the current learner's training progress.
+  const initial = () => ({role:"student",studentId:"s1",classes:[],students:[],requests:[],tests:[],assignments:[],attempts:[],own:[],reports:[],progress:{},activity:[]});
   function loadState(){
-    try {const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.students)&&Array.isArray(s.tests))return {...initial(),...s}}catch(_){}
-    return initial();
+    const fresh=initial();
+    try {const s=JSON.parse(localStorage.getItem(KEY));if(s){
+      fresh.progress=Object.fromEntries(Object.entries(s.progress||{}).filter(([k])=>k.startsWith("s1:")));
+      fresh.activity=(s.activity||[]).filter(a=>a.studentId==="s1");
+    }}catch(_){}
+    return fresh;
   }
+  if(new URLSearchParams(location.search).get('mode')==='teacher'){location.replace('/account/?role=teacher#home');return;}
   let state = loadState();
   const save = () => {try{localStorage.setItem(KEY,JSON.stringify(state))}catch(_){}};
   const person = id => state.students.find(x=>x.id===id);
@@ -109,16 +103,16 @@
     el(".eg-modal input, .eg-modal textarea, .eg-modal select")?.focus();
   }
   function closeModal(){modalOpen=false;el("#modal-root").innerHTML=""}
-  function setView(id){view=id;session=null;feedback=false;render();window.scrollTo({top:0,behavior:"instant"})}
+  function setView(id){if(id==="student_assignments"){location.assign('/account/works.html');return;}if(id.startsWith('teacher_')){location.assign('/account/?role=teacher#home');return;}view=id;session=null;feedback=false;render();window.scrollTo({top:0,behavior:"instant"})}
   function setRole(role){
-    state.role=role;save();view=role==="teacher"?"teacher_home":"student_home";session=null;render();
+    if(role==="teacher"){location.assign("/account/?role=teacher#home");return;}state.role="student";save();view="student_home";session=null;render();
   }
   function renderNav(){
-    const nav=state.role==="teacher"?navTeacher:navStudent;
+    const nav=navStudent;
     el("#nav").innerHTML=nav.map(([id,title,icon])=>'<button class="nav-link '+(view===id?"active":"")+'" data-action="nav" data-view="'+id+'"><span aria-hidden="true" class="eg-nav-icon">'+icon+'</span>'+h(title)+'</button>').join("");
     el("#role-caption").textContent=state.role==="teacher"?"Преподаватель":"Ученик";
     el("#role-avatar").textContent=state.role==="teacher"?"П":"У";
-    el("#switch-role").textContent=state.role==="teacher"?"Кабинет ученика":"Кабинет учителя";
+    if(el("#switch-role"))el("#switch-role").textContent=state.role==="teacher"?"Кабинет ученика":"Кабинет учителя";
     el("#sidebar-label").textContent=state.role==="teacher"?"РАБОЧЕЕ ПРОСТРАНСТВО":"ЛИЧНОЕ ПРОСТРАНСТВО";
     el("#breadcrumb-title").textContent=(nav.find(x=>x[0]===view)||[,"Главная"])[1];
   }
@@ -131,18 +125,17 @@
   function studentHome(){
     const s=stats(),today=new Date().toISOString().slice(0,10),done=ownActivity().filter(x=>new Date(x.at).toISOString().startsWith(today)).length;
     const options=[
-      ["student_assignments","📚","Задания учителя","Открой работу, которую назначил преподаватель"],
+      
       ["student_lines","✍️","Решать по номерам","Выбери любой из 34 типов заданий ЕГЭ"],
       ["student_repeat","↻","Пора повторить",s.due?("Сегодня: "+s.due+" заданий"):"Повтори то, что уже изучено"],
       ["student_new","✨","Пора изучить новое","Следующая тема для твоего прогресса"],
       ["student_cards","🧬","Карточки ChemFit","Быстрое повторение химических фактов"],
       ["student_stats","📈","Мой прогресс","Статистика, серии занятий и результаты"]
     ];
-    return heading("КАБИНЕТ УЧЕНИКА","Привет! У тебя всё получится 💜","Здесь можно готовиться к ЕГЭ в своём темпе. Сравнивай себя только с собой вчерашним.")+
-      '<section class="eg-hero"><div><small>Твой сегодняшний шаг</small><h2>Каждый маленький шаг ведёт тебя к большой цели</h2><p>Найди удобный формат подготовки и двигайся вперёд.</p><div class="eg-actions">'+b("start-daily","Начать тренировку","eg-button")+b("open-lines","Выбрать номер ЕГЭ","eg-button")+'</div></div><div class="eg-goal"><small>Цель на день</small><strong>'+Math.min(5,done)+' <span>/ 5</span></strong><div class="eg-progress"><i style="width:'+Math.min(100,20*done)+'%"></i></div><small>решённых заданий сегодня</small></div></section>'+
+    return heading("","Подготовка к ЕГЭ","")+
+      '<section class="eg-hero"><div><small>Твой сегодняшний шаг</small><h2>Каждый маленький шаг ведёт тебя к большой цели</h2><p>Найди удобный формат подготовки и двигайся вперёд.</p><div class="eg-actions">'+b("start-daily","Начать тренировку","eg-button")+'</div></div><div class="eg-goal"><small>Цель на день</small><strong>'+Math.min(5,done)+' <span>/ 5</span></strong><div class="eg-progress"><i style="width:'+Math.min(100,20*done)+'%"></i></div><small>решённых заданий сегодня</small></div></section>'+
       '<div class="eg-grid">'+options.map(o=>'<button class="eg-shortcut" data-action="nav" data-view="'+o[0]+'"><div class="eg-emoji">'+o[1]+'</div><strong>'+o[2]+'</strong><span>'+h(o[3])+'</span></button>').join("")+'</div>'+
-      '<h2 class="eg-section-title">Как продвигается подготовка</h2><div class="eg-stats">'+statCard("Решено заданий",s.attempts,"За всё время")+statCard("Верных ответов",s.accuracy+"%","По проверяемым вопросам")+statCard("Пора повторить",s.due,"По личному расписанию")+statCard("Дней подряд",s.streak,"Серия занятий")+'</div>'+
-      '<div class="eg-notice">В пробной версии результаты сохраняются только в этом браузере и не передаются преподавателю с другого устройства.</div>';
+      '<h2 class="eg-section-title">Как продвигается подготовка</h2><div class="eg-stats">'+statCard("Решено заданий",s.attempts,"За всё время")+statCard("Верных ответов",s.accuracy+"%","По проверяемым вопросам")+statCard("Пора повторить",s.due,"По личному расписанию")+statCard("Дней подряд",s.streak,"Серия занятий")+'</div>';
   }
   function statCard(title,value,note){return '<div class="eg-stat"><div class="eg-muted">'+h(title)+'</div><div class="eg-metric">'+h(value)+'</div><div class="eg-muted">'+h(note)+'</div></div>'}
   function studentAssignmentsPage(){
@@ -505,13 +498,13 @@
   function render(){
     if(!state.role){
       el("#sidebar").classList.add("eg-hidden");
-      el("#switch-role").classList.add("eg-hidden");
+      el("#switch-role")?.classList.add("eg-hidden");
       el("#breadcrumb-title").textContent="Выбор роли";
       el("#app-content").innerHTML=landing();
       return;
     }
     el("#sidebar").classList.remove("eg-hidden");
-    el("#switch-role").classList.remove("eg-hidden");
+    el("#switch-role")?.classList.remove("eg-hidden");
     if(!view)view=state.role==="teacher"?"teacher_home":"student_home";
     if(view!=="quiz"&&(state.role==="teacher"?!view.startsWith("teacher_"):!view.startsWith("student_")))
       view=state.role==="teacher"?"teacher_home":"student_home";
@@ -694,7 +687,7 @@
       save();closeModal();render();toast("Задание сохранено в личном банке");return;
     }
   });
-  el("#switch-role").addEventListener("click",()=>setRole(state.role==="student"?"teacher":"student"));
+  el("#switch-role")?.addEventListener("click",()=>setRole(state.role==="student"?"teacher":"student"));
   el("#menu-toggle").addEventListener("click",()=>{
     document.body.classList.toggle("sidebar-open");
   });

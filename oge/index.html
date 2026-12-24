@@ -10,7 +10,7 @@
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="/assets/pwa-chrome.css" />
-  <title>Тренажёр ОГЭ · Кабинет преподавателя</title>
+  <title>Easy-Chem · ОГЭ по химии</title>
   <link rel="stylesheet" href="app.css" />
   <link rel="stylesheet" href="student.css" />
   <link rel="stylesheet" href="mobile-quiz.css" />
@@ -31,28 +31,25 @@
   <script src="app.js" defer></script>
   <script src="mobile-quiz.js" defer></script>
   <script src="/assets/pwa-ui.js" defer></script>
+<link rel="stylesheet" href="/assets/trainer-clean.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true"><span class="brand-atom">◎</span></div>
-        <div><div class="brand-name">Тренажёр ОГЭ</div><div class="brand-subtitle">Химия · Кабинет учителя</div></div>
+        <div><div class="brand-name">Тренажёр ОГЭ</div><div class="brand-subtitle">Химия</div></div>
       </div>
       <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
       <nav class="nav" id="nav" aria-label="Разделы кабинета"></nav>
-      <div class="side-bottom">
-        <div class="side-note"><span class="live-dot"></span><div><strong>Пилот · ОГЭ</strong><small>Личный прогресс — в аккаунте и браузере; назначения учителя пока демонстрационные</small></div></div>
-        <div class="user-chip"><span class="avatar avatar-teacher">Х</span><div><strong>Преподаватель химии</strong><small>Роль: учитель / репетитор</small></div><span class="chevron">⌄</span></div>
-      </div>
-    </aside>
+      </aside>
     <div class="main-wrap">
       <header class="topbar">
         <div class="header-start"><button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-label="Открыть меню">☰</button><span class="breadcrumb">Рабочее пространство <span class="sep">/</span> <strong id="breadcrumb-title">Обзор</strong></span></div>
-        <div class="header-end"><span class="demo-label"><span class="demo-dot"></span> ДЕМО-ВЕРСИЯ</span><button class="small-button" data-action="show-help" type="button">Как это работает <span>↗</span></button></div>
+        
       </header>
       <main id="app-content" class="content" tabindex="-1"></main>
-      <footer class="footer"><span>© Тренажёр ОГЭ · Проект интерфейса</span><span>Никаких реальных учеников и оценок на этой странице нет</span></footer>
+      
     </div>
   </div>
   <div class="mobile-backdrop" id="mobile-backdrop"></div>
