@@ -5,3 +5,17 @@ body.student-mode .topbar,.student-demo-disclaimer,.eg-kicker:empty,.cabinet-hea
 .cabinet-button.primary,.eg-button:not(.muted):not(.outline),.btn-primary{background:#341c90!important;border-color:#341c90!important;color:white}
 .cabinet-tabs .current,.nav-link.active{color:#341c90!important;background:#f1edf9!important}
 .student-intro-brand{display:none}
+
+/* One training navigation, no duplicated sidebar identity or topbar. */
+.ege-clean #shell{display:block!important;min-height:0!important;grid-template-columns:none!important}
+.ege-clean #sidebar{position:static!important;display:block!important;width:min(100%,1110px)!important;height:auto!important;min-height:0!important;transform:none!important;margin:0 auto;padding:16px 20px 0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+.ege-clean #sidebar .brand,.ege-clean #sidebar .nav-label,.ege-clean #sidebar .side-bottom,.ege-clean .topbar,.ege-clean #mobile-backdrop{display:none!important}
+.ege-clean #nav{display:flex!important;flex-wrap:wrap;gap:6px;align-items:center;padding:0!important}
+.ege-clean #nav .nav-link{display:inline-flex!important;flex:0 0 auto;width:auto!important;padding:9px 12px!important;border-radius:9px;min-height:40px;font-weight:650;background:transparent}
+.ege-clean #nav .eg-nav-icon{display:none}
+.ege-clean #nav .nav-link.active::before{display:none}
+.ege-clean .main-wrap{display:block!important;width:100%!important;margin:0!important;min-width:0}
+.ege-clean #app-content{width:min(100%,1110px);max-width:none;margin:auto;padding:22px 20px 54px!important}
+.eg-hero .eg-button,.cabinet-hero .cabinet-button.primary{background:white!important;color:#341c90!important;border-color:white!important}
+.cabinet-hero .cabinet-button.outline{background:transparent!important;border-color:rgba(255,255,255,.6)!important;color:white!important}
+@media(max-width:640px){.ege-clean #sidebar{padding:10px 12px 0!important}.ege-clean #nav .nav-link{font-size:13px;padding:8px 10px!important}.ege-clean #app-content{padding:18px 12px 40px!important}}

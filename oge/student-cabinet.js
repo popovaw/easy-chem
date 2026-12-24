@@ -100,7 +100,7 @@ window.OGE_STUDENT_CABINET = (() => {
       ["student-go-mistakes","Мои ошибки",s.mistakes+' к повторению','Неудачные попытки помогают учиться',"💡"],
       ["student-go-theory","Учить с объяснениями","История о воде и веществах","Просто и последовательно", "🧪"]
     ].map(item=>'<button type="button" class="cabinet-action" data-action="'+item[0]+'"><span class="cabinet-action-icon">'+item[4]+'</span><strong>'+item[1]+'</strong><b>'+esc(item[2])+'</b><small>'+item[3]+'</small></button>').join('')+'</div>';
-    const foot='<div class="cabinet-two-cols"><section class="cabinet-panel"><div class="cabinet-panel-title"><h2>Твоя неделя</h2><span>'+s.attempts+' всего ответов</span></div>'+barChart(s.week)+'</section><section class="cabinet-panel cabinet-next"><div class="cabinet-panel-title"><h2>Что повторить?</h2></div><p>'+(s.due?'Сегодня пора вернуться к '+s.due+' '+countNoun(s.due,'заданию','заданиям','заданиям')+'.':'Пока повторений на сегодня нет. Они появятся после тренировок.')+'</p>'+button(s.due?'student-start-repeat':'student-go-theory',s.due?'Начать повторение':'Почитать теорию','cabinet-button outline')+'</section></div>';
+    const foot='<div class="cabinet-two-cols"><section class="cabinet-panel"><div class="cabinet-panel-title"><h2>Твоя неделя</h2><span>'+s.attempts+' всего ответов</span></div>'+barChart(s.week)+'</section><section class="cabinet-panel cabinet-next"><div class="cabinet-panel-title"><h2>Что повторить?</h2></div><p>'+(s.due?'Сегодня пора вернуться к '+s.due+' '+countNoun(s.due,'заданию','заданиям','заданиям')+'.':'Пока повторений на сегодня нет. Они появятся после тренировок.')+'</p>'+'</section></div>';
     return shell("student_home","Подготовка к ОГЭ","",hero+foot);
   }
 

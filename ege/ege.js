@@ -23,7 +23,7 @@
     ["student_home","Тренировка","⌂"],
     ["student_lines","Решать по номерам","▦"],["student_repeat","Пора повторить","↻"],
     ["student_new","Пора изучить новое","✧"],["student_stats","Мой прогресс","▥"],
-    ["student_cards","Карточки ChemFit","◇"]
+    ["student_cards","ChemFit","◇"]
   ];
   const navTeacher = [
     ["teacher_home","Обзор","⌂"],["teacher_classes","Мои классы","▦"],
@@ -124,17 +124,8 @@
   }
   function studentHome(){
     const s=stats(),today=new Date().toISOString().slice(0,10),done=ownActivity().filter(x=>new Date(x.at).toISOString().startsWith(today)).length;
-    const options=[
-      
-      ["student_lines","✍️","Решать по номерам","Выбери любой из 34 типов заданий ЕГЭ"],
-      ["student_repeat","↻","Пора повторить",s.due?("Сегодня: "+s.due+" заданий"):"Повтори то, что уже изучено"],
-      ["student_new","✨","Пора изучить новое","Следующая тема для твоего прогресса"],
-      ["student_cards","🧬","Карточки ChemFit","Быстрое повторение химических фактов"],
-      ["student_stats","📈","Мой прогресс","Статистика, серии занятий и результаты"]
-    ];
     return heading("","Подготовка к ЕГЭ","")+
       '<section class="eg-hero"><div><small>Твой сегодняшний шаг</small><h2>Каждый маленький шаг ведёт тебя к большой цели</h2><p>Найди удобный формат подготовки и двигайся вперёд.</p><div class="eg-actions">'+b("start-daily","Начать тренировку","eg-button")+'</div></div><div class="eg-goal"><small>Цель на день</small><strong>'+Math.min(5,done)+' <span>/ 5</span></strong><div class="eg-progress"><i style="width:'+Math.min(100,20*done)+'%"></i></div><small>решённых заданий сегодня</small></div></section>'+
-      '<div class="eg-grid">'+options.map(o=>'<button class="eg-shortcut" data-action="nav" data-view="'+o[0]+'"><div class="eg-emoji">'+o[1]+'</div><strong>'+o[2]+'</strong><span>'+h(o[3])+'</span></button>').join("")+'</div>'+
       '<h2 class="eg-section-title">Как продвигается подготовка</h2><div class="eg-stats">'+statCard("Решено заданий",s.attempts,"За всё время")+statCard("Верных ответов",s.accuracy+"%","По проверяемым вопросам")+statCard("Пора повторить",s.due,"По личному расписанию")+statCard("Дней подряд",s.streak,"Серия занятий")+'</div>';
   }
   function statCard(title,value,note){return '<div class="eg-stat"><div class="eg-muted">'+h(title)+'</div><div class="eg-metric">'+h(value)+'</div><div class="eg-muted">'+h(note)+'</div></div>'}
