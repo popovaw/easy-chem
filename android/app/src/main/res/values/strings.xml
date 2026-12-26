@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">ChemFit</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FBFAFC</item>
+        <item name="android:navigationBarColor">#FBFAFC</item>
+        <item name="android:windowBackground">#FBFAFC</item>
+        <item name="android:colorAccent">#7858C4</item>
+    </style>
+</resources>

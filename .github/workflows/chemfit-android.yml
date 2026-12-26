@@ -1,0 +1,49 @@
+name: ChemFit standalone Android
+on:
+  push:
+    branches: [chemfit-android]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify expert-approved reaction bank
+        run: node --test tests/chemfit-reactions.test.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Prepare Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare standalone assets
+        run: python3 android/prepare_assets.py
+      - name: Build release and test APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleRelease :app:assembleDebug
+      - name: Verify Android package and collect files
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/ChemFit-1.0.0-unsigned.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/ChemFit-1.0.0-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/ChemFit-1.0.0-unsigned.apk | tee dist/package-info.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/ChemFit-1.0.0-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 dist/ChemFit-1.0.0-unsigned.apk
+          unzip -l dist/ChemFit-1.0.0-unsigned.apk | grep 'assets/web/reaction-policy.js'
+          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/ChemFit-1.0.0-unsigned.apk | grep 'android.permission.INTERNET'
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" dist/apksigner.jar
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChemFit-Android-build
+          path: dist/
+          retention-days: 30
