@@ -11,8 +11,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.webkit.JavascriptInterface;
-import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -21,11 +19,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
-import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.Arrays;
@@ -33,15 +28,12 @@ import java.util.Arrays;
 public class MainActivity extends Activity {
     private static final String HOST = "chemfit.local";
     private static final String HOME = "https://" + HOST + "/index.html";
-    private static final int OPEN_PROGRESS = 100, SAVE_PROGRESS = 101;
     private static final int BG = Color.rgb(251,250,252);
     private static final Set<String> ASSETS = new HashSet<>(Arrays.asList(
         "index.html", "reactions-808.js", "reaction-policy.js", "reactions-trainer.js",
         "reactions-2026-v2-part1.js", "reactions-2026-v2-part2.js",
         "reactions-2026-v2-part3.js", "reactions-2026-v2-part4.js", "standalone.js"));
     private WebView web;
-    private ValueCallback<Uri[]> fileCallback;
-    private String pendingExport;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -71,14 +63,13 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(true);
+        s.setAllowContentAccess(false);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         WebView.setWebContentsDebuggingEnabled(false);
-        web.addJavascriptInterface(new BackupBridge(), "ChemFitAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -107,56 +98,10 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
-                fileCallback=callback;
-                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("application/json");
-                try { startActivityForResult(i,OPEN_PROGRESS); }
-                catch (ActivityNotFoundException e) { fileCallback.onReceiveValue(null); fileCallback=null; }
-                return true;
-            }
-        });
+        web.setWebChromeClient(new WebChromeClient());
         web.loadUrl(HOME);
     }
 
-    private class BackupBridge {
-        @JavascriptInterface public void saveProgress(String json) {
-            if (json == null || json.length() > 12_000_000) return;
-            try {
-                JSONObject data = new JSONObject(json);
-                if (!"chemfit-progress-v1".equals(data.optString("format"))) return;
-            } catch (Exception e) { return; }
-            runOnUiThread(() -> {
-                if (pendingExport != null || isFinishing()) return;
-                pendingExport=json;
-                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("application/json");
-                i.putExtra(Intent.EXTRA_TITLE,"ChemFit_progress.json");
-                try { startActivityForResult(i,SAVE_PROGRESS); }
-                catch(ActivityNotFoundException e){pendingExport=null; Toast.makeText(MainActivity.this,"Не удалось открыть сохранение файла",Toast.LENGTH_LONG).show();}
-            });
-        }
-    }
-
-    @Override protected void onActivityResult(int request,int result,Intent data) {
-        super.onActivityResult(request,result,data);
-        if(request==OPEN_PROGRESS && fileCallback!=null){
-            Uri uri=result==RESULT_OK && data!=null?data.getData():null;
-            fileCallback.onReceiveValue(uri==null?null:new Uri[]{uri});fileCallback=null;
-        } else if(request==SAVE_PROGRESS) {
-            String json=pendingExport;pendingExport=null;
-            if(result!=RESULT_OK || data==null || data.getData()==null || json==null) return;
-            try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
-                if(out==null) throw new IllegalStateException("No output stream");
-                out.write(json.getBytes(StandardCharsets.UTF_8));
-                Toast.makeText(this,"Статистика сохранена",Toast.LENGTH_SHORT).show();
-            } catch(Exception e){Toast.makeText(this,"Не удалось сохранить статистику",Toast.LENGTH_LONG).show();}
-        }
-    }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.CFAndroidBack ? CFAndroidBack() : false", value -> {
             if (!"true".equals(value)) new AlertDialog.Builder(this)
@@ -165,8 +110,7 @@ public class MainActivity extends Activity {
         });
     }
     @Override protected void onDestroy(){
-        if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}
-        if(web!=null){web.removeJavascriptInterface("ChemFitAndroid");web.destroy();}
+        if(web!=null){web.destroy();}
         super.onDestroy();
     }
 }
