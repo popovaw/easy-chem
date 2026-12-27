@@ -7,13 +7,8 @@
   const previousHome=renderHome;
   renderHome=function(){
     previousHome();
-    const row=app.querySelector('.stat-row'),chart=row?.querySelector('#chart');
-    if(row&&chart){
-      const details=document.createElement('details');
-      details.className='cf-mobile-week';
-      details.innerHTML='<summary>Статистика за 7 дней</summary>';
-      details.appendChild(chart);row.appendChild(details);
-    }
+    const row=app.querySelector('.stat-row');
+    if(row)row.classList.add('cf-mobile-stats');
   };
   function quizHeader(title,index,total,kind){
     return '<div class="mobile-quiz-head"><div>'+ (kind?'<small>'+encode(kind)+'</small>':'')+'<h3>'+encode(title)+'</h3></div><span class="pill">'+index+' из '+total+'</span></div>';

@@ -35,7 +35,7 @@
   const readProgress=()=>{try{const data=JSON.parse(localStorage.getItem(storeKey)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{}}catch(_){return {}}};
   const save = () => { try { localStorage.setItem(storeKey,JSON.stringify(progress)); } catch (_) {} };
   const escape = s => String(s??'').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const equation = s => escape(s).replace(/([A-Za-zА-Яа-я)\]])([0-9]+)/g,'$1<sub>$2</sub>');
+  const equation = s => escape(String(s??'').replace(/[↑↓]/g,'')).replace(/([A-Za-zА-Яа-я)\]])([0-9]+)/g,'$1<sub>$2</sub>');
   // Сравниваем полные уравнения независимо от порядка реагентов/продуктов,
   // лишних пробелов, стрелок и общего кратного коэффициентов.
   const subDigits='₀₁₂₃₄₅₆₇₈₉';
@@ -89,6 +89,24 @@
     return JSON.stringify(formulas(a))===JSON.stringify(formulas(b));
   }
   window.CF_RX_COMPARE_PRODUCTS=rxCompareProducts;
+  // Do not equate case-sensitive chemical formulas (CO and Co are different).
+  // Give a targeted diagnostic without expanding the expert-approved answer bank.
+  function rxDiagnostic(input,refs,products){
+    const a=rxParts(input);
+    if(!a)return 'Проверь запись: формулы разделяются знаком +, а реагенты и продукты — стрелкой.';
+    const norm=(s,lower=false)=>s.map(side=>side.map(x=>lower?x.formula.toLowerCase():x.formula).sort().join('|')).join('→');
+    const valid=refs.map(r=>rxParts(typeof r==='string'?r:r.equation)).filter(Boolean);
+    if(valid.some(b=>norm(a,true)===norm(b,true)&&norm(a)!==norm(b))){
+      return 'Проверь заглавные и строчные буквы в символах элементов. Например: NaBr, а не nabr. Регистр важен: CO и Co — разные вещества.';
+    }
+    if(valid.some(b=>norm(a)===norm(b))&&!products)return 'Формулы верные, но коэффициенты не совпали. Проверь баланс атомов по обеим сторонам.';
+    const cyr=/[А-Яа-яЁё]/;
+    if(a.some(side=>side.some(x=>cyr.test(x.formula))))return 'Похоже, в формуле есть русские буквы. Используй латинские символы элементов.';
+    const react=s=>s[0].map(x=>x.formula).sort().join('|');
+    if(!valid.some(b=>react(a)===react(b)))return 'Изменились исходные вещества; проверь левую часть реакции.';
+    return 'Проверь формулы и набор продуктов: один или несколько продуктов не совпали с утверждённым вариантом.';
+  }
+  window.CF_RX_DIAGNOSTIC=rxDiagnostic;
   const prefill=x=>{
     // The prompt is itself approved. Strip any leading stoichiometric coefficients only.
     const left=String(x.prompt).split('→')[0].trim().split('+').map(p=>p.trim().replace(/^\d+\s*(?=[A-ZА-Я(])/,'')).join(' + ');
@@ -166,12 +184,12 @@
     const x=session.items[session.index];
     const typing=session.mode!=='cards',products=session.mode==='products';
     if(typing&&!session.checked&&session.input==='')session.input=prefill(x);
-    const exercise=typing?`<div class="rx-input-wrap"><label for="rx-answer">${products?'Допиши продукты. Коэффициенты не нужны.':'Допиши продукты и расставь коэффициенты с обеих сторон.'}</label><textarea id="rx-answer" class="rx-answer" ${session.checked?'readonly':''} placeholder="Допиши продукты" spellcheck="false" autocapitalize="off">${escape(session.input)}</textarea>${!session.checked?'<div class="rx-symbols"><button type="button" data-rx-action="symbol" data-symbol="→">→</button><button type="button" data-rx-action="symbol" data-symbol="+">+</button><button type="button" data-rx-action="symbol" data-symbol="↑">↑</button><button type="button" data-rx-action="symbol" data-symbol="↓">↓</button></div>':''}</div>`:'';
+    const exercise=typing?`<div class="rx-input-wrap"><label for="rx-answer">${products?'Допиши продукты. Коэффициенты не нужны.':'Допиши продукты и расставь коэффициенты с обеих сторон.'}</label><textarea id="rx-answer" class="rx-answer" ${session.checked?'readonly':''} placeholder="Допиши продукты" spellcheck="false" autocapitalize="off">${escape(session.input)}</textarea>${!session.checked?'<div class="rx-symbols"><button type="button" data-rx-action="symbol" data-symbol="+" aria-label="Добавить плюс">+</button></div>':''}</div>`:'';
     const alternatives=approvedAlternatives(x);
     const shownCondition=conditionText(x);
     const solutions=alternatives.map((r,i)=>`<div class="rx-full rx-eq">${alternatives.length>1?`<div class="rx-alternative">Утверждённый вариант ${i+1}</div>`:''}${equation(r.equation)}</div>`).join('');
-    const feedback=typing&&session.checked?`<div class="rx-feedback ${session.match?'good':''}"><strong>${session.match?(products?'Верно! Продукты совпали.':'Верно! Формулы и коэффициенты совпали.'):'Ответ пока не совпал с эталоном.'}</strong>${session.match?'Можешь переходить дальше.':'Сравни свой ответ с утверждённым решением ниже. Если у тебя другой химически допустимый вариант, можешь отметить его самостоятельно.'}</div>`:'';
-    const controls=typing?(session.checked?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Засчитать как верное</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="check">Проверить уравнение</button>'):(session.revealed?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Вспомнил(а)</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="reveal">Показать уравнение</button>');
+    const feedback=typing&&session.checked?`<div class="rx-feedback ${session.match?'good':''}"><strong>${session.match?(products?'Верно! Продукты совпали.':'Верно! Формулы и коэффициенты совпали.'):'Ответ пока не совпал с эталоном.'}</strong>${session.match?'Можешь переходить дальше.':escape(rxDiagnostic(session.input,alternatives,products))}</div>`:'';
+    const controls=typing?(session.checked?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Засчитать как верное</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="check">Проверить ответ</button>'):(session.revealed?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Вспомнил(а)</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="reveal">Показать уравнение</button>');
     root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="exit">← Закончить занятие</button><div class="rx-kicker">${escape(x.topic)} · № ${x.n} из сборника</div><div class="rx-progress"><i style="width:${Math.round(session.index/session.items.length*100)}%"></i></div><div class="rx-card"><div class="rx-kicker">${typing?(products?'Допиши продукты':'Напиши и уравняй'):'Какие продукты образуются?'}</div><div class="rx-eq">${equation(x.prompt)}</div>${shownCondition?`<p class="rx-condition">Условие: ${escape(shownCondition)}</p>`:''}${exercise}${feedback}${session.revealed?solutions:typing?'':'<p class="rx-note">Попробуй сначала вспомнить ответ самостоятельно.</p>'}</div><div class="rx-actions">${controls}</div></div>`;window.scrollTo(0,0);
   }
   function grade(known){
@@ -198,7 +216,7 @@
     else if(a==='reveal'&&session){session.revealed=true;show()}
     else if(a==='check'&&session&&session.mode!=='cards'&&!session.checked){
       const input=document.getElementById('rx-answer');session.input=input?.value||'';
-      if(!session.input.split(/→|->|=/)[1]?.trim()){input?.focus();return}
+      if(!session.input.split(/→|->|=/)[1]?.trim()){let note=document.querySelector('.rx-entry-error');if(!note){note=document.createElement('p');note.className='rx-entry-error';note.setAttribute('role','alert');input?.insertAdjacentElement('afterend',note);}note.textContent='Допиши продукты после стрелки.';input?.focus();return}
       session.match=(session.mode==='products'?matchesProducts:matchesApproved)(session.input,session.items[session.index]);
       session.checked=true;session.revealed=true;show();
     }

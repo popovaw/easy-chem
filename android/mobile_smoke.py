@@ -15,7 +15,13 @@ with sync_playwright() as p:
     page.route("https://chemfit.local/**",route)
     page.goto("https://chemfit.local/index.html")
     page.wait_for_function("window.CF_RX_DATA?.length===1138")
-    assert page.locator(".stat-row").bounding_box()["height"]<125
+    assert page.locator(".stat-row").bounding_box()["height"]<145
+    assert page.locator("#chart").is_visible()
+    assert page.locator("#chart .day").count()==7
+    assert page.locator(".stat-row details").count()==0
+    kpi=page.locator(".kpi-square").bounding_box()
+    chart=page.locator("#chart").bounding_box()
+    assert kpi["x"]+kpi["width"]<=chart["x"]
     assert "Учебная версия" not in page.locator("body").inner_text()
     assert page.locator(".backup-tools").count()==0
     page.locator("[data-rx-action=open]").click()
@@ -23,10 +29,19 @@ with sync_playwright() as p:
     assert page.evaluate("CF_RX_COMPARE_PRODUCTS('Na + Br2 → NaBr','2Na + Br2 → 2NaBr')")
     assert not page.evaluate("CF_RX_COMPARE_PRODUCTS('Na + Br2 → NaBr2','2Na + Br2 → 2NaBr')")
     assert not page.evaluate("CF_RX_COMPARE('Na + Br2 → NaBr','2Na + Br2 → 2NaBr')")
+    assert "Регистр важен" in page.evaluate("CF_RX_DIAGNOSTIC('Na + Br2 → nabr',['2Na + Br2 → 2NaBr'],true)")
+    assert "коэффициенты" in page.evaluate("CF_RX_DIAGNOSTIC('Na + Br2 → NaBr',['2Na + Br2 → 2NaBr'],false)")
+    assert not page.evaluate("CF_RX_COMPARE_PRODUCTS('Na + Br2 → nabr','2Na + Br2 → 2NaBr')")
     for mode in ["products","ege"]:
         page.locator("[data-mode="+mode+"]").click()
         assert page.locator("#rx-answer").input_value().endswith("→ ")
         assert not page.locator("#rx-answer").input_value()[0].isdigit()
+        assert page.locator(".rx-symbols button").count()==1
+        assert page.locator(".rx-symbols button").inner_text()=="+"
+        if mode=="products":
+            page.locator("#rx-answer").fill("Na + Br2 → nabr")
+            page.locator("[data-rx-action=check]").click()
+            assert "Регистр важен" in page.locator(".rx-feedback").inner_text()
         page.locator("[data-rx-action=exit]").click()
     page.evaluate("""() => {
       ui.page='names';ui.group='Органика'; app.innerHTML='<div id="tab-content"></div>';
@@ -40,6 +55,12 @@ with sync_playwright() as p:
     page.locator(".mobile-option img").first.scroll_into_view_if_needed()
     assert page.evaluate("""() => [...document.querySelectorAll('.mobile-option img')].every(img=> {const a=img.getBoundingClientRect(),b=img.closest('.mobile-option').getBoundingClientRect();return a.width>0&&a.left>=b.left-1&&a.right<=b.right+1;})""")
     assert not page.locator("[data-action=nq-check]").is_enabled()
+    first=page.locator(".mobile-option img").first
+    assert first.evaluate("(img)=>img.getBoundingClientRect().width<=parseFloat(img.style.getPropertyValue('--cf-formula-w'))*.67+2")
+    page.locator(".mobile-option").first.click()
+    page.locator(".mobile-answer-tab").first.click()
+    assert page.locator(".mobile-option.is-current").evaluate("(el)=>getComputedStyle(el).backgroundColor")== "rgb(255, 255, 255)"
+    page.locator("[data-action=cf79-clear]").click()
     for index in range(3):
         page.locator(".mobile-option").nth(index).click()
     assert page.locator("[data-action=nq-check]").is_enabled()
