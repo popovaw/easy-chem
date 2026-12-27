@@ -48,11 +48,12 @@ with sync_playwright() as p:
                 return prefix+r.equation.split('→')[1].trim().toLowerCase();
             }""",prefix)
             page.locator("#rx-answer").fill(attempt)
+            assert page.locator("#rx-answer").input_value()==attempt, page.locator("#rx-answer").input_value()
             page.locator("[data-rx-action=check]").click()
             feedback=page.locator(".rx-feedback").inner_text()
             print("Reaction UI feedback:", prefix, attempt, feedback)
             assert page.locator(".rx-feedback").is_visible()
-            assert any(x in feedback for x in ["Регистр важен","Проверь формулы","Изменились исходные","Похоже, в формуле","Формулы верные"]),feedback
+            assert "Регистр важен" in feedback,feedback
         page.locator("[data-rx-action=exit]").click()
     page.evaluate("""() => {
       ui.page='names';ui.group='Органика'; app.innerHTML='<div id="tab-content"></div>';

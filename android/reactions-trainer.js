@@ -228,7 +228,7 @@
     else if(a==='grade'){grade(el.dataset.known==='yes')}
     else if(a==='again'&&session){start(session.mode,session.reviewOnly)}
   });
-  document.addEventListener('focusin',e=>{if(e.target.id==='rx-answer'&&!session?.checked&&e.target.value===prefill(session.items[session.index])){const field=e.target;requestAnimationFrame(()=>field.setSelectionRange(field.value.length,field.value.length));}});
+  document.addEventListener('focusin',e=>{if(e.target.id==='rx-answer'&&!session?.checked&&e.target.value===prefill(session.items[session.index])){const field=e.target;field.setSelectionRange(field.value.length,field.value.length);}});
   document.addEventListener('change',e=>{if(e.target.id==='rx-topic'){topic=e.target.value;home()}});
   renderHome();
 })();
