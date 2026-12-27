@@ -39,7 +39,15 @@ with sync_playwright() as p:
         assert page.locator(".rx-symbols button").count()==1
         assert page.locator(".rx-symbols button").inner_text()=="+"
         if mode=="products":
-            page.locator("#rx-answer").fill("Na + Br2 → nabr")
+            prefix=page.locator("#rx-answer").input_value()
+            # The review queue can start with any approved reaction. Use the product of the displayed prompt.
+            attempt=page.evaluate("""prefix => {
+                const left=prefix.split('→')[0].replace(/\s+/g,'');
+                const r=CF_RX_DATA.find(x=>x.prompt.split('→')[0].replace(/\s+/g,'')===left);
+                if(!r) throw Error('No matching approved prompt');
+                return prefix+r.equation.split('→')[1].trim().toLowerCase();
+            }""",prefix)
+            page.locator("#rx-answer").fill(attempt)
             page.locator("[data-rx-action=check]").click()
             assert "Регистр важен" in page.locator(".rx-feedback").inner_text()
         page.locator("[data-rx-action=exit]").click()
