@@ -47,8 +47,12 @@ with sync_playwright() as p:
                 if(!r) throw Error('No matching approved prompt');
                 return prefix+r.equation.split('→')[1].trim().toLowerCase();
             }""",prefix)
-            page.locator("#rx-answer").fill(attempt)
-            assert page.locator("#rx-answer").input_value()==attempt, page.locator("#rx-answer").input_value()
+            # Real typing: append just the products to the prefilled reactants.
+            field=page.locator("#rx-answer")
+            field.click()
+            field.press("End")
+            field.press_sequentially(attempt[len(prefix):])
+            assert field.input_value()==attempt,field.input_value()
             page.locator("[data-rx-action=check]").click()
             feedback=page.locator(".rx-feedback").inner_text()
             print("Reaction UI feedback:", prefix, attempt, feedback)
