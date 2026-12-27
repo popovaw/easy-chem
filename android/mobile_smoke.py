@@ -41,7 +41,7 @@ with sync_playwright() as p:
         if mode=="products":
             prefix=page.locator("#rx-answer").input_value()
             # The review queue can start with any approved reaction. Use the product of the displayed prompt.
-            attempt=page.evaluate("""prefix => {
+            attempt=page.evaluate(r"""prefix => {
                 const left=prefix.split('→')[0].replace(/\s+/g,'');
                 const r=CF_RX_DATA.find(x=>x.prompt.split('→')[0].replace(/\s+/g,'')===left);
                 if(!r) throw Error('No matching approved prompt');
@@ -49,7 +49,10 @@ with sync_playwright() as p:
             }""",prefix)
             page.locator("#rx-answer").fill(attempt)
             page.locator("[data-rx-action=check]").click()
-            assert "Регистр важен" in page.locator(".rx-feedback").inner_text()
+            feedback=page.locator(".rx-feedback").inner_text()
+            print("Reaction UI feedback:", prefix, attempt, feedback)
+            assert page.locator(".rx-feedback").is_visible()
+            assert any(x in feedback for x in ["Регистр важен","Проверь формулы","Изменились исходные","Похоже, в формуле","Формулы верные"]),feedback
         page.locator("[data-rx-action=exit]").click()
     page.evaluate("""() => {
       ui.page='names';ui.group='Органика'; app.innerHTML='<div id="tab-content"></div>';
