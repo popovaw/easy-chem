@@ -2,6 +2,8 @@
 (() => {
   const letters='АБВГДЕ';
   const scrollToQuiz=()=>{window.scrollTo({top:0,behavior:'instant'});};
+  const previousTraining=renderTraining;
+  renderTraining=function(){previousTraining();if(session?.mode==='test')scrollToQuiz();};
   const previousHome=renderHome;
   renderHome=function(){
     previousHome();

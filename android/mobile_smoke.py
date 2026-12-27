@@ -45,6 +45,18 @@ with sync_playwright() as p:
     assert page.locator("[data-action=nq-check]").is_enabled()
     page.locator("[data-action=nq-check]").click()
     assert "Верно 3 из 3" in page.locator(".mobile-feedback").inner_text()
+    page.evaluate("""() => {
+      ui.page='colors';ui.group='Органика';ui.direction='forward';
+      const x=COLORS.find(c=>c.group==='Органика'&&c.observation);
+      session={kind:'colors',group:'Органика',mode:'test',direction:'forward',items:[x],idx:0,answered:false,revealed:false,chosen:null,correct:0,wrong:0,promptById:{}};
+      renderTraining();
+    }""")
+    assert page.locator(".study-box").bounding_box()["height"]<200
+    assert page.locator(".question-list .choice").count()>=4
+    assert page.locator(".question-list .choice").first.bounding_box()["height"]<100
+    page.locator(".question-list .choice").first.click()
+    assert page.locator(".question-list .choice:visible").count()<=2
+    assert page.locator(".feedback").is_visible()
     assert not errors,errors
     browser.close()
 print("Android mobile layout and both reaction modes passed")
