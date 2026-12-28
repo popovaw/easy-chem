@@ -23,6 +23,8 @@ html=html.replace("ChemFit · карточки и реакции · Easy-Chem","
 obsolete='<span>Учебная версия · содержание некоторых реакций требует экспертной проверки</span>'
 assert html.count(obsolete)==1
 html=html.replace(obsolete,'')
+html=html.replace('<span>ChemFit · химия маленькими шагами</span>','')
+html=html.replace('Каждый маленький шаг ведет тебя к большой цели.','Каждый маленький шаг ведёт тебя к большой цели.')
 html,n=re.subn(r'<div class="backup-tools">.*?</div><p class="notice">Результаты сохраняются в этом браузере\..*?</p>','',html,count=1)
 assert n==1, "Unexpected backup controls"
 html=html.replace('Скопируйте результаты через «Сохранить статистику в файл» на главной странице.','Проверьте доступное место на устройстве.')

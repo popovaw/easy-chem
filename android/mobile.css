@@ -137,3 +137,21 @@
 @media(max-width:360px){.home .stat-row.cf-mobile-stats{grid-template-columns:minmax(78px,27%) minmax(0,1fr)!important;gap:5px!important;padding:8px 6px!important}.home .cf-mobile-stats .kpi-heading{font-size:8px!important}.home .cf-mobile-stats .day-date,.home .cf-mobile-stats .day-split{font-size:7px!important}}
 
 .rx-entry-error{font-size:13px;color:#a64541;margin:4px 0}
+
+/* Small ring beside each topic/mode: no extra chart panels. */
+.cf-mastery-mini{--mastery:0%;width:34px;height:34px;min-width:34px;display:inline-grid;place-items:center;vertical-align:middle;background:conic-gradient(#7950d1 0 var(--mastery),#e9e3f1 var(--mastery) 100%);border-radius:50%;color:#6046a0;font:700 10px/1 system-ui;position:relative;flex:0 0 34px}
+.cf-mastery-mini::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#fff}
+.cf-mastery-mini b{z-index:1;font-size:10px!important;line-height:1!important;font-weight:700}
+.home .module,.cf77-option,.rx-level,.rx-mode{position:relative}
+.home .module>.cf-mastery-mini,.cf77-option>.cf-mastery-mini,.rx-level>.cf-mastery-mini,.rx-mode>.cf-mastery-mini{position:absolute;right:12px;top:10px}
+.home .module .cf-module-title,.cf77-option strong,.rx-level strong,.rx-mode strong{padding-right:42px}
+.cf77-segments button{display:flex!important;align-items:center;justify-content:center;gap:5px}
+.cf77-segments .cf-mastery-mini{width:28px;height:28px;min-width:28px;flex-basis:28px}
+.cf77-segments .cf-mastery-mini::before{inset:3px}
+.cf77-segments .cf-mastery-mini b{font-size:9px!important}
+.rx-select{flex-wrap:nowrap!important;gap:7px!important}
+.rx-select select{min-width:0!important;flex:1}
+.study-action .cf-mobile-retire,.rx-actions .rx-never{width:100%;min-height:44px!important;font-size:14px!important;color:#674ca7;background:white;border:1px solid #dcd3ef;border-radius:11px}
+.footer:empty{display:none!important}
+
+.footer{display:none!important}

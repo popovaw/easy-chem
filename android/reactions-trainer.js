@@ -118,10 +118,19 @@
   const bankRevision='2026-12-16';
   const revisedIds=new Set(["EC-CH-0004","EC-CH-0033","EC-CH-0034","EC-CH-0036","EC-CH-0044","EC-CH-0050","EC-CH-0118","EC-CH-0146","EC-CH-0174","EC-CH-0181","EC-CH-0218","EC-CH-0228","EC-CH-0229","EC-CH-0230","EC-CH-0231","EC-CH-0241","EC-CH-0247","EC-CH-0260","EC-CH-0261","EC-CH-0262","EC-CH-0282","EC-CH-0283","EC-CH-0295","EC-CH-0527","EC-CH-0541","EC-CH-0665","EC-CH-0670","EC-CH-0737","EC-CH-0789","EC-CH-0792"]);
   const needsRevision=x=>revisedIds.has(x.id)&&progress[x.id]&&progress[x.id].bankRevision!==bankRevision;
-  const due = x => progress[x.id] && (needsRevision(x)||progress[x.id].hard || (progress[x.id].due && progress[x.id].due<=today()));
+  const due = x => progress[x.id] && !progress[x.id].retired && (needsRevision(x)||progress[x.id].hard || (progress[x.id].due && progress[x.id].due<=today()));
   const countDue = () => all.filter(due).length;
   // Учитываем восстановление прогресса и другую вкладку перед новым занятием.
   const refreshProgress=()=>{progress=readProgress();};
+  // Topic mastery: unique reactions last answered correctly or explicitly mastered.
+  const rxMastery=(items,mode)=>items.length?Math.round(100*items.filter(x=>{
+    const p=progress[x.id];if(!p)return false;
+    return mode ? p.modes?.[mode]===true : p.retired===true || (!p.hard && !!p.lastCorrect);
+  }).length/items.length):0;
+  const rxRing=p=>'<span class="cf-mastery-mini" style="--mastery:'+p+'%" title="Освоено '+p+'%" aria-label="Освоено '+p+'%"><b>'+p+'%</b></span>';
+  window.CF_RX_MASTERY=()=>{refreshProgress();return rxMastery(all);};
+  window.CF_RX_REVIEW_COUNT=()=>{refreshProgress();return countDue();};
+
   const css = document.createElement('style');
   css.textContent = `
    .home .modules-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
@@ -167,7 +176,7 @@
     originalReview();
   };
   const root = () => document.getElementById('app');
-  function home(){session=null;refreshProgress();root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="back">← Главная ChemFit</button><div class="rx-kicker">CHEMFIT · ЕГЭ</div><h1 class="rx-heading">Самые сложные реакции</h1><p class="rx-lead">И не только. Выбери уровень сложности и тему, затем способ тренировки.</p><div class="rx-levels" role="group" aria-label="Уровень сложности">${levels.map(([id,name,desc])=>`<button class="rx-level" type="button" data-rx-action="level" data-level="${id}" aria-pressed="${difficulty===id}"><strong>${name} · ${all.filter(r=>r.rxLevel===id&&topicMatches(r)).length}</strong><small>${desc}</small></button>`).join('')}</div><div class="rx-select"><label for="rx-topic">Тема</label><select id="rx-topic">${topics.map(t=>`<option value="${escape(t)}" ${t===topic?'selected':''}>${escape(t)}</option>`).join('')}</select></div><div class="rx-modes"><button class="rx-mode" data-rx-action="start" data-mode="cards" ${eligible().length?'':'disabled'}><div>🧪</div><strong>Карточки</strong><span>Посмотри на реагенты, вспомни продукты, открой решение.</span></button><button class="rx-mode" data-rx-action="start" data-mode="products" ${eligible().length?'':'disabled'}><div>✍</div><strong>Допиши продукты</strong><span>Реагенты уже записаны. Коэффициенты не проверяются.</span></button><button class="rx-mode" data-rx-action="start" data-mode="ege" ${eligible().length?'':'disabled'}><div>✍</div><strong>Напиши и уравняй</strong><span>Допиши продукты и расставь коэффициенты. Реагенты уже записаны.</span></button></div><p class="rx-note">${eligible().length?'В выбранном уровне на повторение: '+eligible().filter(due).length+'.':'В этом сочетании темы и уровня пока нет утверждённых реакций.'}</p></div>`;window.scrollTo(0,0)}
+  function home(){session=null;refreshProgress();root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="back">← Главная ChemFit</button><div class="rx-kicker">CHEMFIT · ЕГЭ</div><h1 class="rx-heading">Самые сложные реакции</h1><p class="rx-lead">Какой шаг будет следующим?</p><div class="rx-levels" role="group" aria-label="Уровень сложности">${levels.map(([id,name,desc])=>`<button class="rx-level" type="button" data-rx-action="level" data-level="${id}" aria-pressed="${difficulty===id}"><strong>${name} · ${all.filter(r=>r.rxLevel===id&&topicMatches(r)).length}</strong>${rxRing(rxMastery(all.filter(r=>r.rxLevel===id&&topicMatches(r))))}<small>${desc}</small></button>`).join('')}</div><div class="rx-select"><label for="rx-topic">Тема</label><select id="rx-topic">${topics.map(t=>`<option value="${escape(t)}" ${t===topic?'selected':''}>${escape(t)}</option>`).join('')}</select>${rxRing(rxMastery(all.filter(r=>topicMatches(r))))}</div><div class="rx-modes"><button class="rx-mode" data-rx-action="start" data-mode="cards" ${eligible().length?'':'disabled'}><div>🧪</div><strong>Карточки</strong><span>Посмотри на реагенты, вспомни продукты, открой решение.</span>${rxRing(rxMastery(eligible(),'cards'))}</button><button class="rx-mode" data-rx-action="start" data-mode="products" ${eligible().length?'':'disabled'}><div>✍</div><strong>Допиши продукты</strong><span>Реагенты уже записаны. Коэффициенты не проверяются.</span>${rxRing(rxMastery(eligible(),'products'))}</button><button class="rx-mode" data-rx-action="start" data-mode="ege" ${eligible().length?'':'disabled'}><div>✍</div><strong>Напиши и уравняй</strong><span>Допиши продукты и расставь коэффициенты. Реагенты уже записаны.</span>${rxRing(rxMastery(eligible(),'ege'))}</button></div><p class="rx-note">${eligible().length?'В выбранном уровне на повторение: '+eligible().filter(due).length+'.':'В этом сочетании темы и уровня пока нет утверждённых реакций.'}</p></div>`;window.scrollTo(0,0)}
   function start(mode,reviewOnly=false){
     refreshProgress();
     const pool=reviewOnly?all.filter(due):eligible();
@@ -189,22 +198,23 @@
     const shownCondition=conditionText(x);
     const solutions=alternatives.map((r,i)=>`<div class="rx-full rx-eq">${alternatives.length>1?`<div class="rx-alternative">Утверждённый вариант ${i+1}</div>`:''}${equation(r.equation)}</div>`).join('');
     const feedback=typing&&session.checked?`<div class="rx-feedback ${session.match?'good':''}"><strong>${session.match?(products?'Верно! Продукты совпали.':'Верно! Формулы и коэффициенты совпали.'):'Ответ пока не совпал с эталоном.'}</strong>${session.match?'Можешь переходить дальше.':escape(rxDiagnostic(session.input,alternatives,products))}</div>`:'';
-    const controls=typing?(session.checked?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Засчитать как верное</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="check">Проверить ответ</button>'):(session.revealed?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Вспомнил(а)</button><button class="rx-btn" data-rx-action="grade" data-known="no">Нужно повторить</button>':'<button class="rx-btn primary" data-rx-action="reveal">Показать уравнение</button>');
+    const controls=typing?(session.checked?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Засчитать как верное</button><button class="rx-btn" data-rx-action="grade" data-known="no">Повторить</button><button class="rx-btn rx-never" data-rx-action="grade" data-known="retire">Не возвращать повторно</button>':'<button class="rx-btn primary" data-rx-action="check">Проверить ответ</button>'):(session.revealed?'<button class="rx-btn primary" data-rx-action="grade" data-known="yes">Вспомнил(а)</button><button class="rx-btn" data-rx-action="grade" data-known="no">Повторить</button><button class="rx-btn rx-never" data-rx-action="grade" data-known="retire">Не возвращать повторно</button>':'<button class="rx-btn primary" data-rx-action="reveal">Показать уравнение</button>');
     root().innerHTML=`<div class="rx-page"><button class="rx-back" data-rx-action="exit">← Закончить занятие</button><div class="rx-kicker">${escape(x.topic)} · № ${x.n} из сборника</div><div class="rx-progress"><i style="width:${Math.round(session.index/session.items.length*100)}%"></i></div><div class="rx-card"><div class="rx-kicker">${typing?(products?'Допиши продукты':'Напиши и уравняй'):'Какие продукты образуются?'}</div><div class="rx-eq">${equation(x.prompt)}</div>${shownCondition?`<p class="rx-condition">Условие: ${escape(shownCondition)}</p>`:''}${exercise}${feedback}${session.revealed?solutions:typing?'':'<p class="rx-note">Попробуй сначала вспомнить ответ самостоятельно.</p>'}</div><div class="rx-actions">${controls}</div></div>`;if(typing&&!session.checked){const field=document.getElementById("rx-answer");field?.setSelectionRange(field.value.length,field.value.length);}window.scrollTo(0,0);
   }
-  function grade(known){
+  function grade(known,retire=false){
     if(!session||!session.revealed)return;
     refreshProgress();
     const x=session.items[session.index],day=today(),old=progress[x.id]||{level:0,hard:false};
+    const modes={...old.modes,[session.mode]:known};
     if(known){
       const advancing=old.lastCorrect!==day;
       const level=Math.min((old.level||0)+(advancing?1:0),intervals.length);
-      progress[x.id]={level,hard:false,lastCorrect:day,due:addDays(day,intervals[Math.max(0,level-1)]||1),bankRevision};session.known++;
-    }else{progress[x.id]={level:0,hard:true,lastCorrect:null,due:addDays(day,1),bankRevision};session.again++}
+      progress[x.id]={...old,level,hard:false,lastCorrect:day,due:addDays(day,intervals[Math.max(0,level-1)]||1),bankRevision,modes,retired:old.retired===true||retire};session.known++;
+    }else{progress[x.id]={...old,level:0,hard:true,lastCorrect:null,due:addDays(day,1),bankRevision,modes,retired:old.retired===true};session.again++}
     save();session.index++;session.revealed=false;session.checked=false;session.input='';session.match=false;show();
   }
   function finish(){
-    root().innerHTML=`<div class="rx-page"><div class="rx-card"><div class="rx-kicker">Тренировка завершена</div><h1 class="rx-heading">Молодец, что потренировался!</h1><p>Вспомнил(а): <strong>${session.known}</strong> · На повторение: <strong>${session.again}</strong></p><p class="rx-note">Каждый маленький шаг ведёт тебя к большой цели.</p><div class="rx-actions"><button class="rx-btn primary" data-rx-action="again">${session.reviewOnly?'Продолжить повторение':'Ещё 10 реакций'}</button><button class="rx-btn" data-rx-action="menu">Выбрать тему</button><button class="rx-btn" data-rx-action="back">Главная</button></div></div></div>`;
+    root().innerHTML=`<div class="rx-page"><div class="rx-card"><div class="rx-kicker">Тренировка завершена</div><h1 class="rx-heading">Ты на ещё один шаг ближе к своей цели.</h1><p>Вспомнил(а): <strong>${session.known}</strong> · На повторение: <strong>${session.again}</strong></p><div class="rx-actions"><button class="rx-btn primary" data-rx-action="again">${session.reviewOnly?'Продолжить повторение':'Ещё 10 реакций'}</button><button class="rx-btn" data-rx-action="menu">Выбрать тему</button><button class="rx-btn" data-rx-action="back">Главная</button></div></div></div>`;
   }
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-rx-action]');if(!el)return;
@@ -225,7 +235,7 @@
       const p=field.selectionStart,q=field.selectionEnd,v=el.dataset.symbol;
       field.value=field.value.slice(0,p)+v+field.value.slice(q);field.focus();field.setSelectionRange(p+v.length,p+v.length);
     }
-    else if(a==='grade'){grade(el.dataset.known==='yes')}
+    else if(a==='grade'){grade(el.dataset.known!=='no',el.dataset.known==='retire')}
     else if(a==='again'&&session){start(session.mode,session.reviewOnly)}
   });
   document.addEventListener('change',e=>{if(e.target.id==='rx-topic'){topic=e.target.value;home()}});

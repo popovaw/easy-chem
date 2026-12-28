@@ -24,7 +24,11 @@ with sync_playwright() as p:
     assert kpi["x"]+kpi["width"]<=chart["x"]
     assert "Учебная версия" not in page.locator("body").inner_text()
     assert page.locator(".backup-tools").count()==0
+    assert page.locator(".modules-grid .cf-mastery-mini").count()==3
+    assert "Какой шаг будет следующим?" in page.locator(".modules-label").inner_text()
+    assert "химия маленькими шагами" not in page.locator("body").inner_text()
     page.locator("[data-rx-action=open]").click()
+    assert page.locator(".rx-modes .cf-mastery-mini").count()==3
     assert page.locator("[data-mode=products]").count()==1
     assert page.evaluate("CF_RX_COMPARE_PRODUCTS('Na + Br2 → NaBr','2Na + Br2 → 2NaBr')")
     assert not page.evaluate("CF_RX_COMPARE_PRODUCTS('Na + Br2 → NaBr2','2Na + Br2 → 2NaBr')")
@@ -59,6 +63,36 @@ with sync_playwright() as p:
             assert page.locator(".rx-feedback").is_visible()
             assert "Регистр важен" in feedback,feedback
         page.locator("[data-rx-action=exit]").click()
+    page.locator("[data-mode=cards]").click()
+    page.locator("[data-rx-action=reveal]").click()
+    page.locator("[data-known=retire]").click()
+    assert page.evaluate("""() => {
+      const data=JSON.parse(localStorage.getItem('chemfit-reactions-progress-v1'));
+      return Object.values(data).filter(x=>x.retired===true).length===1;
+    }""")
+    page.evaluate("""() => {
+      const data=JSON.parse(localStorage.getItem('chemfit-reactions-progress-v1'));
+      const x=Object.values(data).find(x=>x.retired);x.due='2000-01-01';x.hard=true;
+      localStorage.setItem('chemfit-reactions-progress-v1',JSON.stringify(data));
+    }""")
+    assert page.evaluate("CF_RX_REVIEW_COUNT()")==0
+    page.reload()
+    assert page.evaluate("CF_RX_REVIEW_COUNT()")==0
+    page.evaluate("""() => {
+      ui.page='names';ui.group='Органика';ui.direction='forward';app.innerHTML='<div id="tab-content"></div>';
+      const x=TRAIN_NAME_CARDS.find(c=>c.section==='Органика');
+      session={kind:'names',group:'Органика',mode:'flash',direction:'forward',items:[x],idx:0,answered:false,revealed:true,chosen:null,correct:0,wrong:0,promptById:{}};
+      renderTraining();
+    }""")
+    retired_id=page.evaluate("current().id")
+    page.locator("[data-action=cf-mobile-retire]").click()
+    assert "Ты на ещё один шаг ближе к своей цели." in page.locator(".cf77-result h3").inner_text()
+    assert page.locator(".cf77-options .cf-mastery-mini").count()==3
+    page.evaluate("""id=>{progress.hard.push(id);progress.events.push({date:'2000-01-01',correct:false,itemId:id,kind:'names',group:'Органика',mode:'flash'});save();}""",retired_id)
+    assert page.evaluate("id=>!cf87Reviewable().some(x=>x.id===id)",retired_id)
+    page.reload()
+    assert page.evaluate("id=>!cf87Reviewable().some(x=>x.id===id)",retired_id)
+    assert page.evaluate("id=>JSON.parse(localStorage.getItem('chemfit-retired-cards-v1')).includes(id)",retired_id)
     page.evaluate("""() => {
       ui.page='names';ui.group='Органика'; app.innerHTML='<div id="tab-content"></div>';
       const cards=nqRecords('Органика').filter(c=>c.image&&NQ_IMAGES[c.id]).slice(0,4);

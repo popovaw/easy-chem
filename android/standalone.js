@@ -1,14 +1,111 @@
 /* Android-only compact presentation. Use the original expert-reviewed tasks and grading. */
 (() => {
   const letters='АБВГДЕ';
+
+  // Permanently suppress automatic review, without deleting the bank or manual exercises.
+  const retiredKey='chemfit-retired-cards-v1';
+  let retired=new Set();
+  try{const data=JSON.parse(localStorage.getItem(retiredKey)||'[]');if(Array.isArray(data))retired=new Set(data.filter(x=>typeof x==='string'));}catch(_){}
+  const isRetired=id=>retired.has(id);
+  const retainHard=()=>{progress.hard=progress.hard.filter(id=>!isRetired(id));};
+  retainHard();
+  const originalSave=save;
+  save=function(){retainHard();originalSave();};
+  const originalReviewable=cf87Reviewable;
+  cf87Reviewable=function(){return originalReviewable().filter(x=>!isRetired(x.id));};
+  const originalStart=startTraining;
+  startTraining=function(mode,hardOnly=false,maxItems=12){retainHard();return originalStart(mode,hardOnly,maxItems);};
+  const originalBuildQuestion=nqBuildQuestion;
+  nqBuildQuestion=function(variant,group,index,used,hardOnly){const q=originalBuildQuestion(variant,group,index,used,hardOnly);if(q&&hardOnly){q.rows=q.rows.filter(r=>!isRetired(r.id));if(!q.rows.length)return null;}return q;};
+  const originalStudyRecords=cf88StudyRecords;
+  cf88StudyRecords=function(page,group){return originalStudyRecords(page,group).filter(x=>!isRetired(x.id));};
+  const originalGuide=cf88GuidedStart;
+  cf88GuidedStart=function(){
+    // Never accidentally return retired cards via a stale guided batch or fallback.
+    cf88Guide.batch=cf88Guide.batch.filter(id=>!isRetired(id));
+    if(!CF88_GROUPS.some(g=>cf88StudyRecords(g.page,g.group).length)){renderHome();return;}
+    if(!cf88Guide.batch.length||cf88Guide.phase==='cards'){
+      cf88SelectNextBatch();
+      if(!cf88Guide.batch.length){
+        const g=CF88_GROUPS.find(g=>cf88StudyRecords(g.page,g.group).length);
+        cf88Guide={...cf88Guide,page:g.page,group:g.group,batch:cf88StudyRecords(g.page,g.group).slice(0,6).map(x=>x.id),phase:'simple'};
+        cf88SaveGuide();
+      }
+    }
+    // Existing guided EGE is a voluntary test, not a scheduled flashcard.
+    if(cf88Guide.phase==='ege'&&!retired.size){originalGuide();return;}
+    if(cf88Guide.phase==='ege'){cf88Guide.phase='simple';cf88SaveGuide();}
+    const g=cf88Guide, ids=new Set(g.batch);
+    const chosen=cf88StudyRecords(g.page,g.group).filter(x=>ids.has(x.id));
+    if(!chosen.length){renderHome();return;}
+    ui.page=g.page;ui.group=g.group;ui.direction='forward';ui.tab=g.phase==='simple'?'test':'flash';
+    renderPage();startTraining(ui.tab,false,6);
+    if(session){session.items=chosen;session.idx=0;session.options=null;session.guided=true;renderTraining();}
+  };
+  function markRetired(id){
+    retired.add(id);
+    try{localStorage.setItem(retiredKey,JSON.stringify([...retired]));}catch(_){retired.delete(id);alert('Не удалось сохранить отметку. Проверьте доступное место.');return false;}
+    retainHard();save();return true;
+  }
+  document.addEventListener('click',e=>{
+    const el=e.target.closest?.('[data-action="cf-mobile-retire"]');
+    if(!el||!session||session.mode!=='flash'||!session.revealed||session.answered)return;
+    const item=current();if(!item||!item.id)return;
+    if(markRetired(item.id))handleFlashAnswer(true);
+  });
+  // Mastery = unique items with a correct latest result, plus explicit mastery for the topic.
+  function recordsFor(kind,group){return (kind==='names'?TRAIN_NAME_CARDS:COLORS).filter(x=>!group||(kind==='names'?x.section:x.group)===group);}
+  function mastery(kind,group,mode){
+    let records=recordsFor(kind,group);
+    if(kind==='colors'&&mode==='ege')records=EXAM.filter(x=>!group||x.group===group);
+    if(kind==='colors'&&mode==='simple')records=records.filter(x=>x.id!=='I-D004'&&!x.quizExclude);
+    const latest=new Map();
+    for(const e of progress.events){
+      if(e.kind!==kind||(group&&e.group!==group))continue;
+      const m=String(e.mode||'');
+      if(mode==='flash'&&m!=='flash')continue;
+      if(mode==='simple'&&!(kind==='names'?m.startsWith('nameformula-'):m==='test'))continue;
+      if(mode==='ege'&&!(kind==='names'?m.startsWith('ege-'):m==='matching'))continue;
+      latest.set(e.itemId,!!e.correct);
+    }
+    return records.length?Math.round(100*records.filter(x=>latest.get(x.id)===true||(!mode&&isRetired(x.id))).length/records.length):0;
+  }
+  function ring(p){return '<span class="cf-mastery-mini" style="--mastery:'+p+'%" title="Освоено '+p+'%" aria-label="Освоено '+p+'%"><b>'+p+'%</b></span>';}
+  const prevActivity=cf77ActivityButtons;
+  cf77ActivityButtons=function(){
+    return prevActivity().replace(/(<button\b[^>]*data-kind="(flash|simple|ege)"[^>]*>[\s\S]*?)(<\/button>)/g,(_m,body,mode,end)=>body+ring(mastery(ui.page,ui.group,mode))+end);
+  };
+  const prevDashboard=renderSectionDashboard;
+  renderSectionDashboard=function(){
+    prevDashboard();
+    const intro=app.querySelector('.cf77-intro p');if(intro)intro.textContent='Какой шаг будет следующим?';
+    const banner=app.querySelector('.cf77-intro .kicker');if(banner)banner.remove();
+    app.querySelectorAll('.cf77-segments button[data-group]').forEach(el=>el.insertAdjacentHTML('beforeend',ring(mastery(ui.page,el.dataset.group))));
+  };
+  const prevResults=cf77Results;
+  cf77Results=function(correct,total,wrong){
+    return prevResults(correct,total,wrong).replace(/(<h3>)[\s\S]*?(<\/h3>)/,'$1Ты на ещё один шаг ближе к своей цели.$2').replace('Что будем делать дальше?','Какой шаг будет следующим?');
+  };
+
   const scrollToQuiz=()=>{window.scrollTo({top:0,behavior:'instant'});};
   const previousTraining=renderTraining;
-  renderTraining=function(){previousTraining();if(session?.mode==='test')scrollToQuiz();};
+  renderTraining=function(){
+    previousTraining();
+    if(session?.mode==='test')scrollToQuiz();
+    if(session?.mode==='flash'&&session.revealed&&!session.answered){
+      const actions=app.querySelector('.study-action');
+      if(actions&&current()?.id)actions.insertAdjacentHTML('beforeend','<button class="btn cf-mobile-retire" data-action="cf-mobile-retire">Не возвращать повторно</button>');
+    }
+  };
   const previousHome=renderHome;
   renderHome=function(){
     previousHome();
     const row=app.querySelector('.stat-row');
     if(row)row.classList.add('cf-mobile-stats');
+    app.querySelector('.home .kicker')?.remove();
+    const label=app.querySelector('.modules-label');if(label)label.textContent='Какой шаг будет следующим?';
+    app.querySelectorAll('.modules-grid .module[data-page]').forEach(el=>el.insertAdjacentHTML('beforeend',ring(mastery(el.dataset.page))));
+    const rx=app.querySelector('.rx-module');if(rx)rx.insertAdjacentHTML('beforeend',ring(window.CF_RX_MASTERY?.()??0));
   };
   function quizHeader(title,index,total,kind){
     return '<div class="mobile-quiz-head"><div>'+ (kind?'<small>'+encode(kind)+'</small>':'')+'<h3>'+encode(title)+'</h3></div><span class="pill">'+index+' из '+total+'</span></div>';
