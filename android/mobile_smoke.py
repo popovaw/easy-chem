@@ -25,7 +25,7 @@ with sync_playwright() as p:
     assert "Учебная версия" not in page.locator("body").inner_text()
     assert page.locator(".backup-tools").count()==0
     assert page.locator(".modules-grid .cf-mastery-mini").count()==3
-    assert "Какой шаг будет следующим?" in page.locator(".modules-label").inner_text()
+    assert "Какой шаг будет следующим?" in page.locator(".modules-label").text_content()
     assert "химия маленькими шагами" not in page.locator("body").inner_text()
     page.locator("[data-rx-action=open]").click()
     assert page.locator(".rx-modes .cf-mastery-mini").count()==3
