@@ -2,6 +2,7 @@ name: Udareniya Android
 on:
   push:
     branches: [udareniya-android]
+    paths: ["app/**", "*.gradle", ".github/workflows/udareniya.yml"]
 permissions:
   contents: read
 jobs:

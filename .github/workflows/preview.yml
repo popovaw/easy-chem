@@ -1,0 +1,18 @@
+name: Store previews
+on:
+  push:
+    paths: ['preview.json','render.py','.github/workflows/preview.yml']
+    branches: [udareniya-android]
+permissions:
+  contents: read
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p dist && pip install playwright && python render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: dist/
+          retention-days: 7
