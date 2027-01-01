@@ -22,6 +22,7 @@ jobs:
         with:
           packages: ''
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: mkdir -p dist && pip install playwright && python tap_test.py
       - run: gradle --no-daemon :app:assembleRelease
       - run: |
           mkdir -p dist
